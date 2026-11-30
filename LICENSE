@@ -1,0 +1,36 @@
+PUMP VIEWER 1.0.0 — PROPRIETARY FREE-TO-USE SOFTWARE LICENCE
+Copyright (c) 2026 Daria Ermakova. All rights reserved in the proprietary portions.
+
+1. Permission. Daria Ermakova (the Licensor) grants each recipient a non-exclusive,
+royalty-free licence to install, run and use the proprietary portions of Pump Viewer
+1.0.0 in object-code form for personal, educational, research and commercial
+purposes, and to make copies reasonably necessary for that use and backup.
+
+2. Reservation of rights. Except as expressly permitted here, by applicable law,
+or by the applicable third-party licences, no right is granted to distribute,
+sublicense or sell the proprietary portions, or to obtain their source code.
+All other rights in the proprietary portions are reserved. Redistribution of
+those portions requires separate permission from the Licensor.
+
+3. Third-party software. Third-party components are licensed separately under
+their respective licences, notices and source-access terms supplied with the
+application. Nothing in this licence restricts any rights granted by those
+licences or applicable mandatory law. In particular, recipients may modify
+LGPL-covered libraries and the combined work for their own use as necessary to
+exercise LGPL rights, replace the libraries with interface-compatible modified
+versions, and reverse engineer for debugging such modifications. In the event
+of conflict, the applicable third-party licence controls the covered component
+and the rights it grants in the combined work. No proprietary source-code right
+is asserted over third-party components.
+
+4. Warranty and liability. To the maximum extent permitted by applicable law,
+Pump Viewer is provided AS IS, without warranties, including fitness for a
+particular purpose. The user is responsible for independently validating
+engineering and scientific results. To the maximum extent permitted by law,
+the Licensor is not liable for loss arising from use of the software. Nothing
+in this licence excludes liability or statutory rights that cannot lawfully
+be excluded or limited.
+
+5. Contact. Publisher: Daria Ermakova, GitHub account dayermakova
+(https://github.com/dayermakova). See the official distribution repository for
+release-specific third-party source access and contact information.
