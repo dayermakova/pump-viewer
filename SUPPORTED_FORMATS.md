@@ -1,0 +1,74 @@
+# Supported formats — Pump Viewer 1.0
+
+Pump Viewer reads model **results**; it never writes into model folders.
+
+## Model projects
+
+| Input | Option | Notes |
+| --- | --- | --- |
+| PMWIN project folder (MODFLOW-88/96 style: `discret.dat`, BAS, BCF/LPF, DRN, HFB, …) | `--pmwin DIR` | grid, layer tops/bottoms, IBOUND, drains, HFB and observation files are read from the project |
+| MODFLOW-2005 / MODFLOW-NWT (`.nam` + packages, via flopy 3.12) | `--modflow NAM|DIR` | supported within the verified variants (structured DIS grid) |
+| Natural baseline | `--baseline` | NPZ with `natural_heads` (float, NLAY×NROW×NCOL) or a one-frame binary HEAD file |
+
+## Binary heads (`*.hds`, `heads.dat`, `*.bin`)
+
+Standard structured MODFLOW HEAD records (`KSTP KPER PERTIM TOTIM TEXT NCOL NROW ILAY` + data):
+
+- single (float32) or double (float64) precision, little- or big-endian;
+- three record layouts: unmarked (stream), one Fortran record around header and data, separate
+  Fortran records for header and data (signed 32-bit markers, same byte order as the data);
+- the layout is detected strictly; if more than one interpretation is valid the file is rejected
+  as ambiguous instead of guessed;
+- TOTIM values are used exactly as stored; only saved steps are shown.
+
+## Cell-by-cell budget (CBC)
+
+Classic structured MODFLOW budget files, full or compact (IMETH 0–5): `FLOW RIGHT/FRONT/LOWER FACE`,
+`CONSTANT HEAD`, `DRAINS`, `WELLS`, `STORAGE`, … Used for layer/zone budgets and as face fluxes for
+pathlines. For the entire domain the listing-file budget takes precedence when a listing file is present.
+
+## Effective porosity
+
+| Source | Status |
+| --- | --- |
+| PMWIN text (ASCII) porosity matrices per layer (`NCOL NROW` + values) | supported (static, dimensionless) |
+| `--particle-porosity-file` (same ASCII format) | supported (user override) |
+| Scalar user override (GUI / `--particle-porosity`) | supported |
+| Binary PMWIN `.POR` | **not supported** (no verified decoder) |
+
+## Other results
+
+| Input | Status |
+| --- | --- |
+| PMWIN observation files (points, coordinates) | supported; modelled series where heads exist |
+| MT3DMS `*.UCN` concentrations (+ BTN ICBUND) | **experimental** — verified on synthetic files only |
+| IBS / SUB / SWT binary compaction and subsidence | **experimental** — verified on synthetic files only; formatted (text) output is not read |
+
+## Exports
+
+PNG (map, 3D, section, budget, pathlines, time series), CSV (budget, time series, observations),
+MP4 (H.264 via external FFmpeg), GIF (one global 255-colour palette), PNG sequence; each with a JSON sidecar.
+
+## Scientific support matrix (1.0)
+
+| Capability | Status in 1.0 |
+| --- | --- |
+| PMWIN Head | Supported |
+| MODFLOW-2005 / NWT | Supported within the verified variants |
+| Drawdown | Supported |
+| CBC / listing water budget | Supported |
+| Observations | Supported — coordinates and modelled series |
+| Unconfirmed PMWIN measurement blocks | Limited |
+| MT3DMS UCN | Experimental |
+| Compaction | Experimental |
+| Subsidence | Experimental |
+| Text effective porosity | Supported |
+| Binary `.POR` | Not supported |
+| Frozen-field particle tracing | Supported with assumptions (see SCIENTIFIC_ASSUMPTIONS.md) |
+| Transient particle tracking | Not supported |
+| Camera orbit | Supported |
+| MP4 | Supported when an FFmpeg encoder is available |
+| GIF / PNG sequence | Supported |
+
+Pump Viewer is a post-processor of modelling results. It does not replace MODFLOW, MT3DMS or a
+soil-deformation solver and does not compute concentrations or settlements itself.

@@ -1,0 +1,90 @@
+# Pump Viewer 0.9.0 beta
+
+Pump Viewer is a desktop post-processor for groundwater-model results. It reads
+supported PMWIN and MODFLOW-2005/NWT outputs and provides 2D maps, 3D layer views,
+vertical sections, head/drawdown inspection, selected-cell values and supported
+budget/particle workflows.
+
+Pump Viewer does not run or replace MODFLOW, MT3DMS or a deformation solver. It
+reads model results that those programs have already produced and does not modify
+the source model files.
+
+> **Beta software.** Validate results independently. Do not use this release as
+> the sole basis for safety-critical, regulatory or production decisions.
+
+## Platform support
+
+- **Supported:** macOS 26 or later, Apple Silicon (arm64).
+- **Not available:** Windows build.
+- Linux source/test workflows are not a released desktop build.
+
+The macOS app is ad-hoc signed. It does not have a Developer ID signature and
+has not been notarized by Apple. Gatekeeper may warn or block the app on first
+launch. Do not describe this build as notarized.
+
+## Main capabilities
+
+- Head and drawdown (Δh) visualization for supported saved model time steps.
+- 2D map, 3D model block and vertical sections.
+- Selected-cell values and cell time series.
+- Water-budget inspection for supported CBC/listing inputs.
+- Frozen-field particle pathlines.
+- GIF and PNG-sequence export; MP4 export when external FFmpeg is installed.
+- Experimental MT3DMS concentration and deformation/compaction workflows.
+
+## Known issues and beta limitations
+
+1. **Platform:** only macOS 26+ on Apple Silicon (arm64) is supported. No Windows
+   build is provided.
+2. **Gatekeeper:** the app is ad-hoc signed, without Developer ID signing or
+   Apple notarization. Gatekeeper warnings or launch blocks are possible.
+3. **FFmpeg:** FFmpeg is not bundled. MP4 export requires a separately installed
+   external FFmpeg executable with the H.264 `libx264` encoder. GIF and PNG
+   sequence export do not require FFmpeg.
+4. **PMWIN binary `.POR`:** the native binary PMWIN `.POR` format is not supported.
+5. **Observation/deformation formats:** some observation and deformation file
+   variants are not supported. Consult `SUPPORTED_FORMATS.md` before importing.
+6. **MT3DMS:** concentration support is experimental; validate against an
+   independent reference before relying on results.
+7. **Deformation:** compaction/subsidence workflows are experimental. Some
+   formatted IBS/SUB/SWT outputs and observation variants are not supported;
+   verify the supported-format matrix.
+8. **Particle tracking:** trajectories are calculated in a frozen flow field at
+   one reference time. This is not transient particle tracking in a
+   time-varying velocity field and is not MODPATH.
+9. **Linux UI tests:** 11 UI tests require a GLX display and fail in Linux
+   environments without GLX. This is a headless test-environment limitation;
+   Linux is not a supported packaged desktop target.
+10. **PySide6 6.12.0 / SEC-01:** the project accepted the review outcome
+    `ACCEPT_6_12_0_CONDITIONAL`. This is a disclosed, conditionally accepted
+    risk, not a claim that the issue has been fixed. Review the project's
+    security record before deployment in sensitive environments.
+11. **Third-party licensing:** bundled Qt/PySide6, VTK and native libraries
+    retain their own licenses. The app's MIT license does not replace those
+    obligations. See `THIRD_PARTY_NOTICES`. Binary redistribution is subject
+    to completion of the Qt LGPL and native dependency clearance.
+
+## Installation
+
+The initial release is source-only. A macOS binary will be provided only after
+its separate licensing and release checks are complete. Once available:
+
+1. Download the macOS arm64 beta asset from GitHub Releases.
+2. Open the DMG and move Pump Viewer to Applications.
+3. Expect a Gatekeeper warning because the app is not notarized. Only proceed
+   if you trust the source and have verified the release checksum.
+
+## Documentation
+
+- [User guide](USER_GUIDE.md)
+- [CLI reference](CLI_REFERENCE.md)
+- [Supported formats](SUPPORTED_FORMATS.md)
+- [Scientific assumptions](SCIENTIFIC_ASSUMPTIONS.md)
+- [Known limitations](KNOWN_LIMITATIONS.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## License
+
+Pump Viewer application source code is distributed under the MIT License.
+Copyright (c) 2026 Daria Ermakova. Third-party components remain under their
+respective licenses; see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).

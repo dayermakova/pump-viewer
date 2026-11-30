@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pump Viewer — 0.9.0 beta</title>
+<meta name="description" content="Pump Viewer — groundwater model post-processing and visualization.">
+<style>
+:root{color-scheme:light;--ink:#17212b;--muted:#627286;--line:#dbe3eb;--paper:#f5f8fb;--blue:#1769aa}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:26px 22px}header,footer{background:#fff;border-bottom:1px solid var(--line)}
+nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}a{color:var(--blue)}.hero{padding:76px 0 54px}
+h1{font-size:clamp(42px,7vw,76px);line-height:1.02;letter-spacing:-.045em;margin:16px 0}
+h2{font-size:29px;letter-spacing:-.025em}.lead{font-size:20px;max-width:760px;color:#405166}
+.pill{display:inline-block;border:1px solid #d5b45e;background:#fff8e6;color:#79570e;border-radius:99px;padding:4px 12px;font-size:13px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}.btn{display:inline-block;padding:11px 17px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none}.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+section{padding:40px 0;border-top:1px solid var(--line)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+figure,.card{margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure img,figure video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#e6edf3}
+figcaption{padding:12px 14px;color:var(--muted);font-size:14px}.card{padding:18px}.muted{color:var(--muted)}
+footer{border-top:1px solid var(--line);color:var(--muted)}
+</style></head>
+<body>
+<header><div class="wrap"><nav><strong>PUMP VIEWER</strong><a href="#features">Features</a><a href="#screenshots">Screenshots</a><a href="#demo">Demo</a><a href="#limitations">Limitations</a><a href="#license">License</a><a href="https://github.com/dayermakova/pump-viewer/blob/main/README.ru.md">Русский README</a></nav></div></header>
+<main class="wrap">
+<div class="hero"><span class="pill">0.9.0 beta · macOS 26+ · Apple Silicon</span>
+<h1>Understand your groundwater models.</h1>
+<p class="lead">A desktop post-processor for visual inspection of supported PMWIN and MODFLOW model results — maps, 3D layers, sections, head and drawdown.</p>
+<div class="actions"><a class="btn" href="https://github.com/dayermakova/pump-viewer/releases">GitHub Releases</a><a class="btn alt" href="https://github.com/dayermakova/pump-viewer">Source code</a></div>
+<p class="muted">Initial release: source code only. macOS binary distribution is pending separate licensing and release checks. Planned target: macOS 26+ arm64; ad-hoc signing, no notarization.</p></div>
+<section id="features"><h2>Features</h2><div class="grid">
+<div class="card"><h3>Head and drawdown</h3><p>Inspect hydraulic head and drawdown for supported saved model time steps.</p></div>
+<div class="card"><h3>2D, 3D and sections</h3><p>Explore model maps, layer blocks and vertical cross-sections.</p></div>
+<div class="card"><h3>Engineering workflows</h3><p>Selected budget and frozen-field particle pathline workflows. MT3DMS and deformation functions are experimental.</p></div>
+</div></section>
+<section id="screenshots"><h2>Screenshots</h2><p class="muted">Replace each placeholder with a genuine capture from the final 0.9.0 beta build. Use synthetic/public-safe model data.</p><div class="grid">
+<figure><img src="assets/screenshots/01-main-window.png" alt="Main window"><figcaption>01 — Main application window</figcaption></figure>
+<figure><img src="assets/screenshots/02-head-3d.png" alt="Head visualization"><figcaption>02 — 3D head visualization</figcaption></figure>
+<figure><img src="assets/screenshots/03-drawdown.png" alt="Drawdown"><figcaption>03 — Drawdown (Δh)</figcaption></figure>
+<figure><img src="assets/screenshots/04-section.png" alt="Vertical section"><figcaption>04 — Vertical section</figcaption></figure>
+<figure><img src="assets/screenshots/05-mt3dms.png" alt="MT3DMS"><figcaption>05 — MT3DMS (experimental)</figcaption></figure>
+<figure><img src="assets/screenshots/06-deformation.png" alt="Deformation"><figcaption>06 — Deformation (experimental)</figcaption></figure>
+</div></section>
+<section id="demo"><h2>Product walkthrough</h2><p class="muted">Add a 60–90 second recording of the actual application. Hide local paths, usernames and private project data.</p>
+<figure><video controls preload="none" poster="assets/screenshots/01-main-window.png"><source src="assets/video/pump-viewer-0.9.0-beta-demo.mp4" type="video/mp4">Video not supported.</video><figcaption>Pump Viewer 0.9.0 beta walkthrough</figcaption></figure>
+<p><a href="assets/video/pump-viewer-0.9.0-beta-demo.mp4">Open MP4</a></p></section>
+<section id="limitations"><h2>Known issues / beta limitations</h2><ul>
+<li>macOS 26+ arm64 only; no Windows build.</li><li>Ad-hoc signature; no Developer ID signature or Apple notarization.</li>
+<li>FFmpeg is not bundled; MP4 requires external FFmpeg with libx264.</li><li>Native binary PMWIN .POR and some observation/deformation variants are unsupported.</li>
+<li>MT3DMS and deformation workflows are experimental.</li><li>Particle trajectories use a frozen flow field, not transient tracking.</li>
+<li>11 Linux UI tests require GLX and fail in headless/no-GLX environments.</li>
+<li>PySide6 6.12.0 risk SEC-01: ACCEPT_6_12_0_CONDITIONAL.</li>
+<li>Third-party Qt/PySide6 licensing obligations apply separately from MIT.</li></ul>
+<p>Full details: <a href="https://github.com/dayermakova/pump-viewer/blob/main/KNOWN_LIMITATIONS.md">Known limitations</a> · <a href="https://github.com/dayermakova/pump-viewer/blob/main/RELEASE_NOTES_0.9.0-beta.md">Release notes</a>.</p></section>
+<section id="license"><h2>Open source</h2><p>Pump Viewer source code is MIT-licensed, Copyright (c) 2026 Daria Ermakova. Third-party components retain their own licenses. See <a href="https://github.com/dayermakova/pump-viewer/blob/main/LICENSE">LICENSE</a> and <a href="https://github.com/dayermakova/pump-viewer/blob/main/THIRD_PARTY_NOTICES">THIRD_PARTY_NOTICES</a>.</p></section>
+</main><footer><div class="wrap">Pump Viewer 0.9.0 beta · <a href="https://github.com/dayermakova/pump-viewer">GitHub repository</a></div></footer>
+</body></html>

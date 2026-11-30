@@ -1,0 +1,92 @@
+# THIRD-PARTY NOTICES — Pump Viewer 0.9.0 beta
+
+Pump Viewer application source code is licensed under the MIT License.
+Third-party components are **not** relicensed under MIT; each remains subject to
+its own license and applicable notice/source/relinking requirements.
+
+**Binary clearance status: pending.** The T13 audit found 1,087 native library
+entries with `NOASSERTION` after excluding AppleDouble sidecar files. `NOASSERTION`
+means the audit script did not map the binary to its upstream package/license;
+it does not establish that the component is unlicensed. Do not treat this file as
+a completed binary SBOM or legal clearance certificate.
+
+## Identified Python distributions
+
+The supplied final-app inventory identifies the following Python distribution
+metadata. Repeated entries in different bundle locations are one component, not
+separate projects.
+
+| Component | Version | SPDX expression | Required treatment |
+|---|---:|---|---|
+| NumPy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Preserve all upstream license texts shipped in its distribution. |
+| Matplotlib | 3.11.2 | MIT | Preserve copyright and license notice. |
+| PyVistaQt | 0.14.1 | MIT | Preserve its notice; Qt remains separately licensed. |
+| pluggy | 1.7.0 | MIT | Confirm whether it is runtime-bundled or incidental, then preserve notice if shipped. |
+
+The artifact inventory did not independently identify dist-info metadata for
+Python 3.13, PySide6, Shiboken6, VTK 9.7.2, PyVista 0.49.2 or PyInstaller 6.16.0.
+Their presence/version must be reconciled against the actual app bundle, build
+environment and upstream wheel/source license files.
+
+## Native dependency families observed
+
+The `otool` report contains Qt/PySide6/Shiboken, VTK/Viskores, OpenSSL, zlib,
+PNG/JPEG/TIFF/WebP/AVIF, FreeType, HarfBuzz, Brotli, Expat, libffi, OpenJPEG,
+SQLite, libxml2 and XZ/liblzma-related install names.
+
+Provisional upstream license families (not final component-level findings):
+
+| Family | Provisional license family | Outstanding verification |
+|---|---|---|
+| VTK core 9.7.2 | BSD-3-Clause | VTK `Copyright.txt` and every enabled ThirdParty module. |
+| Viskores | BSD-3-Clause | Exact bundled revision and its third-party notices. |
+| Qt / applicable PySide6 Community Edition modules | LGPL-3.0-or-later | Exact module list, exclusion of GPL-only modules, LGPL text, source/relinking and replaceability compliance. |
+| Qt modules licensed GPL-only | GPL-3.0-only | Must not be bundled in this MIT application distribution without a separate compatible legal strategy. |
+| OpenSSL 3.x | Apache-2.0 | Confirm exact version and include license. |
+| zlib | Zlib | Distinguish zlib, zlib-ng and VTK-vendored copies. |
+| libpng | libpng-2.0 | Confirm exact version and notice. |
+| WebP / Brotli / HarfBuzz / Expat | BSD-3-Clause / MIT, respectively | Confirm exact versions and notices. |
+| FreeType | FTL or GPL with FreeType exception, depending on distribution | Verify exact shipped license and exception. |
+| OpenJPEG | BSD-2-Clause | Confirm exact version and notice. |
+| libavif | BSD-2-Clause plus codec-backend licenses | Identify actual codec backend(s). |
+| JPEG / TIFF / XZ / XCB / SQLite / libxml2 | Upstream-specific licenses | Confirm exact version and bundled license text for each binary. |
+
+This family-level table is not an SPDX SBOM and must not be used to claim that
+every binary has been individually identified.
+
+## Qt / PySide6 compliance
+
+The app uses Qt/PySide6. Applicable Qt Community Edition modules may be offered
+under LGPL-3.0-or-later, while some Qt modules are GPL-only or commercial.
+The exact license is module- and distribution-specific.
+
+Before distributing the macOS binary, complete the compliance package for the
+exact shipped Qt/PySide6 build, including the applicable license texts, notices,
+source/corresponding-source access, relinking/replaceability materials and a
+working replacement/relinking verification where required by the applicable
+license. The existing QtCore replacement test is evidence for one part of this
+process, not by itself proof that all LGPL obligations are met.
+
+## PyInstaller
+
+PyInstaller is used as a build tool. Its bootloader is distributed under GPL
+with a bootloader exception. The exception is relevant to executables generated
+by PyInstaller; the mere use of PyInstaller does not relicense Pump Viewer
+application source under GPL. If PyInstaller source/bootloader source is
+redistributed, retain the applicable upstream notices and license.
+
+## Release decision
+
+- Source-code MIT licensing: separate from third-party binary clearance.
+- No GPL/AGPL component was positively identified by the supplied T13 inventory.
+- Because native entries remain `NOASSERTION`, absence of GPL/AGPL has not been
+  conclusively established.
+- macOS binary redistribution remains on HOLD until the exact native dependency
+  manifest and Qt/PySide6 compliance package are complete.
+
+Official upstream references:
+- Qt licensing: https://doc.qt.io/qt-6.12/licensing.html
+- Qt for Python: https://doc.qt.io/qtforpython-6/
+- VTK 9.7: https://docs.vtk.org/en/v9.7.2/about.html
+- Python 3.13: https://docs.python.org/3.13/license.html
+- PyInstaller 6.16: https://pyinstaller.org/en/v6.16.0/license.html
