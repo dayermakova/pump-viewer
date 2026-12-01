@@ -157,6 +157,8 @@ def load_features(dataset):
     This is the same fallback used by the particle tracer; no unrelated files
     are searched outside the model directory.
     """
+    if dataset.metadata.source_format == "mf6":
+        return SectionFeatures(warnings=("MF6 DRN/HFB overlays not supported in MVP",))
     paths = [Path(p) for p in dataset.metadata.source_files]
     pmwin = dataset.metadata.source_format.startswith('pmwin')
     names = [p for p in paths if p.suffix.lower()=='.nam']

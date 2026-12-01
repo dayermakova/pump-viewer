@@ -159,6 +159,9 @@ class MainWindow(QMainWindow):
         open_action = QAction('Open PMWIN', self)
         open_action.triggered.connect(self._open_project)
         toolbar.addAction(open_action)
+        mf6_action = QAction('Open MODFLOW 6', self)
+        mf6_action.triggered.connect(self._open_mf6_project)
+        toolbar.addAction(mf6_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
@@ -1787,6 +1790,25 @@ class MainWindow(QMainWindow):
         return export_section(canvas,path,self.pump,self.baseline,size=size,mapping=self.mapping,
                               percentile=self.section_percentile if canvas.scale_policy == 'robust' else self.state.drawdown_percentile)
 
+    def _open_mf6_project(self):
+        from .model import open_modflow_scenario
+        nam, _ = QFileDialog.getOpenFileName(self, 'Open MODFLOW 6 simulation', '', 'MF6 simulation (mfsim.nam);;Name files (*.nam)')
+        if not nam:
+            return
+        baseline, _ = QFileDialog.getOpenFileName(self, 'Optional reference heads (Cancel for none)', str(Path(nam).parent), 'Head data (*.npz *.hds *.bin *.dat)')
+        try:
+            pump, base, mapping = open_modflow_scenario(nam, baseline or None)
+            window = self if self.pump is None else MainWindow(pump, base, mapping)
+            if window is self:
+                self.set_dataset(pump, base, mapping)
+            window.source_args = dict(pmwin=None, modflow=nam, baseline=baseline or None)
+            window.baseline_path = baseline or None
+            if window is not self:
+                window.show()
+                self._other_window = window
+        except Exception as exc:
+            QMessageBox.critical(self, 'Cannot open MF6 model', str(exc))
+
     def _open_project(self):
         directory = QFileDialog.getExistingDirectory(self, 'Open PMWIN directory')
         if not directory:
@@ -2832,6 +2854,9 @@ class MainWindow(QMainWindow):
         self.particle_panel._closed = True
         self.coordinator.shutdown()
         self.particle_panel.close_sources()
+        project = getattr(self.budget_panel, 'project', None)
+        if project is not None and getattr(project.cbc, 'domain_only', False):
+            project.cbc.close()
         if self.pump is not None:
             self.pump.close()
         if self.baseline is not None:

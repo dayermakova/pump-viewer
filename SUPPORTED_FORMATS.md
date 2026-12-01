@@ -72,3 +72,10 @@ MP4 (H.264 via external FFmpeg), GIF (one global 255-colour palette), PNG sequen
 
 Pump Viewer is a post-processor of modelling results. It does not replace MODFLOW, MT3DMS or a
 soil-deformation solver and does not compute concentrations or settlements itself.
+
+### MODFLOW 6 (experimental MF6-MVP-01, development only)
+
+Single GWF structured DIS, explicit metres, known TDIS units; saved HEAD and
+whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, coupled
+models, advanced packages, layer/zone budgets or MF6 particle tracking.
+See [MF6_MVP_01.md](MF6_MVP_01.md) for the acceptance procedure and limitations.

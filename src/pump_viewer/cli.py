@@ -100,7 +100,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog='pump-viewer')
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
-    parser.add_argument('--modflow', help='Standard MF2005/NWT: path to .nam or directory')
+    parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')
     parser.add_argument('--baseline', help='NPZ natural_heads or one-frame binary HEAD')
     parser.add_argument('--export-map', metavar='PNG', help='Batch-export 2D PNG and PNG.json')
     parser.add_argument('--export-3d', metavar='PNG', help='Batch-export 3D PNG and PNG.json')

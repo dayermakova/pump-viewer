@@ -65,7 +65,7 @@ def metadata(project,record,terms,totals,scope,number,kind,view):
         quantity=kind,units=_unit(project,kind),length_unit=project.length_unit,time_unit=getattr(project.time_unit,'value',project.time_unit),
         source=record.source,source_kind=source_kind(project,record),
         source_note=SOURCE_NOTE if project.listing is not None and project.cbc is not None else None,listing=str(project.listing_path) if project.listing_path else None,
-        cbc=str(project.cbc_path) if project.cbc_path else None,layer_available=project.cbc is not None,
+        cbc=str(project.cbc_path) if project.cbc_path else None,layer_available=project.cbc is not None and not getattr(project.cbc, "domain_only", False),
         zone_available=project.cbc is not None and project.zones is not None and bool(np.any(project.zones>0)),zone_source=project.zone_source,
         terms=[dict(name=t.name,inflow=_clean_zero(t.inflow),outflow=_clean_zero(t.outflow)) for t in terms],
         totals=dict(inflow=_clean_zero(totals[0]),outflow=_clean_zero(totals[1]),difference=_clean_zero(totals[2]),percent_discrepancy=_clean_zero(totals[3])),warnings=project.errors)

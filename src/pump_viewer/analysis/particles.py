@@ -234,6 +234,8 @@ def calculate_particles(dataset, project, index, *, layers=None, direction='back
                         porosity_origin=None, porosity_label=None):
     if project is None or project.cbc is None:
         raise ValueError('No CBC flow data: '+ '; '.join(project.errors if project else []))
+    if getattr(project.cbc, 'domain_only', False):
+        raise ValueError('MF6 particle tracking is not supported in MVP')
     tp=dataset.heads.time_axis.by_index(index); source=project.cbc
     key=(tp.kstp,tp.kper)
     if key not in source.keys: raise ValueError('No CBC for selected step')

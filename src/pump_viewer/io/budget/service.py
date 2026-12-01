@@ -121,6 +121,8 @@ class ZoneBudgetService:
             raise BudgetFormatError('Zone shape differs from CBC')
 
     def rates(self,index,scope='domain',number=None):
+        if getattr(self.source, 'domain_only', False) and scope != 'domain':
+            raise BudgetFormatError('MF6 MVP supports whole-model budgets only')
         cache_key=index,scope,number
         if cache_key in self._cache: return self._cache[cache_key]
         src=self.source
@@ -267,6 +269,31 @@ class BudgetProject:
     @classmethod
     def from_dataset(cls,dataset,*,zones_path=None):
         md=dataset.metadata
+        if md.source_format == 'mf6':
+            from .mf6 import MF6BudgetSource
+            times, deltas = period_times(md.budget_periods)
+            # Bypass classic NAM/listing/CBC discovery completely; OC is authoritative.
+            obj = cls.__new__(cls)
+            obj.directory = Path(md.source_files[0]).parent
+            obj.shape, obj.time_unit, obj.length_unit = dataset.grid.shape, md.time_unit, md.length_unit
+            obj.times, obj.deltas = times, deltas
+            obj.errors = ['MF6 MVP: saved CBC terms only; completeness not verified against listing. Layer/zone budgets and particle tracking unavailable.']
+            obj.listing = obj.listing_path = obj.cbc = obj.service = obj.zones = obj.zone_source = None
+            obj._listing = {}; obj.keys = ()
+            raw = md.geometry_provenance.get('mf6_cbc')
+            obj.cbc_path = Path(raw) if raw else None
+            if zones_path:
+                obj.errors.append('MF6 zone map ignored: unsupported in MVP')
+            if obj.cbc_path and obj.cbc_path.is_file():
+                try:
+                    obj.cbc = MF6BudgetSource(obj.cbc_path, obj.shape, times, deltas)
+                    obj.keys = obj.cbc.keys
+                    obj.service = ZoneBudgetService(obj.cbc, deltas=deltas)
+                except (ValueError, OSError) as exc:
+                    obj.errors.append(f'MF6 CBC: {exc}')
+            else:
+                obj.errors.append('No saved MF6 OC budget file')
+            return obj
         paths=[Path(p) for p in md.source_files]
         nam=next((p for p in paths if p.suffix.lower()=='.nam'),None)
         dis=next((p for p in paths if p.name.lower()=='discret.dat'),None)

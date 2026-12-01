@@ -112,12 +112,15 @@ class BudgetPanel(QWidget):
         except Exception as exc: self.set_project(None); self.status.setText('Budget source error: '+str(exc))
 
     def set_project(self,project):
+        old = getattr(self, 'project', None)
+        if old is not None and old is not project and getattr(old.cbc, 'domain_only', False):
+            old.cbc.close()
         self.project=project; self.current_key=None
         with QSignalBlocker(self.step),QSignalBlocker(self.scope):
             self.step.clear(); self.scope.clear(); self.scope.addItem('Entire model',('domain',None))
             if project:
                 for key in project.keys: self.step.addItem(f'{key[1]+1}/{key[0]+1} · TOTIM {_num(project.totim(key))}',key)
-                if project.cbc:
+                if project.cbc and not getattr(project.cbc, "domain_only", False):
                     for k in range(project.shape[0]): self.scope.addItem(f'Layer {k+1}',('layer',k))
                     if project.zones is not None:
                         for z in np.unique(project.zones):
@@ -146,7 +149,7 @@ class BudgetPanel(QWidget):
         p=self.project
         notes=[]
         if not p.cbc: notes.append('Layer and zone budgets unavailable: CBC unavailable')
-        elif p.zones is None or not np.any(p.zones>0): notes.append('Zone budget unavailable: no zone map')
+        elif not getattr(p.cbc, 'domain_only', False) and (p.zones is None or not np.any(p.zones>0)): notes.append('Zone budget unavailable: no zone map')
         if p.zone_source: notes.append(p.zone_source)
         notes.extend(p.errors)
         if p.listing is not None and p.cbc is not None: notes.append(SOURCE_NOTE)

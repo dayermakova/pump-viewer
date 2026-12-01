@@ -1,0 +1,153 @@
+"""Read-only single-model MODFLOW 6 GWF/DIS adapter (MF6-MVP-01)."""
+from pathlib import Path
+import math
+from threading import RLock
+import numpy as np
+from pump_viewer.core import (StructuredGrid, GridTransform, BoundaryConditions,
+                              ModelMetadata, ModelDataset, TimeUnit)
+from pump_viewer.io.budget.service import period_times
+from .detector import LegacyModflowError
+from .head_reader import ModflowBinaryHeadSource
+
+
+class MF6Error(LegacyModflowError):
+    pass
+
+
+def simulation_namefile(path):
+    p = Path(path).expanduser().resolve()
+    if p.is_dir():
+        p = p / 'mfsim.nam'
+    return p if p.name.lower() == 'mfsim.nam' else None
+
+
+class MF6HeadSource(ModflowBinaryHeadSource):
+    """The strict header index validates dimensions, completeness and offsets.
+
+    Unlike generic sources, no full-frame reads are needed for validation.
+    Raw double precision values remain untouched.
+    """
+    def __init__(self, *args, **kwargs):
+        self._read_lock = RLock()
+        super().__init__(*args, **kwargs)
+
+    def _read_record(self, record):
+        with self._read_lock:
+            return super()._read_record(record)
+
+    def close(self):
+        with self._read_lock:
+            super().close()
+
+    def validate_index(self, shape):
+        if self.shape != shape or self.index.incomplete_frames:
+            raise MF6Error('HDS shape mismatch or incomplete saved frame')
+        self.time_axis.validate()
+        keys = [(p.kstp, p.kper) for p in self.time_axis.points]
+        if len(set(keys)) != len(keys):
+            raise MF6Error('Duplicate saved HDS step')
+
+
+def _output(oc, name, directory, required):
+    rows = getattr(oc, name).get_data()
+    if rows is None or not len(rows):
+        if required:
+            raise MF6Error(f'OC: missing {name}')
+        return None
+    if len(rows) != 1:
+        raise MF6Error(f'OC: multiple {name} outputs unsupported')
+    path = (directory / str(rows[0][0])).resolve()
+    if required and not path.is_file():
+        raise MF6Error(f'Saved heads missing: {path}; run mf6 first')
+    return path
+
+
+class MF6Adapter:
+    def __init__(self, path):
+        self.path = simulation_namefile(path)
+
+    def load(self):
+        if self.path is None or not self.path.is_file():
+            raise MF6Error('Select an existing MF6 mfsim.nam')
+        try:
+            import flopy
+        except ImportError as exc:
+            raise MF6Error('MF6 requires flopy==3.12.0') from exc
+        source = None
+        try:
+            sim = flopy.mf6.MFSimulation.load(sim_ws=str(self.path.parent),
+                                              verbosity_level=0, strict=True, lazy_io=True)
+            if len(sim.model_names) != 1:
+                raise MF6Error('MVP supports exactly one GWF model; coupled simulations unsupported')
+            model = sim.get_model(sim.model_names[0])
+            if str(model.model_type).lower() not in ('gwf', 'gwf6'):
+                raise MF6Error('Only GWF is supported')
+            dis = model.get_package('DIS')
+            if dis is None or dis.package_type.lower() != 'dis':
+                raise MF6Error('Only structured DIS is supported; DISV/DISU unsupported')
+            # Reject advanced package semantics rather than reporting a misleading budget.
+            allowed = {'dis', 'ic', 'npf', 'sto', 'oc', 'chd', 'wel', 'drn', 'ghb', 'riv', 'rch', 'rcha', 'evt', 'evta', 'obs', 'hfb', 'nam'}
+            unsupported = sorted({p.package_type.lower() for p in model.packagelist} - allowed)
+            if unsupported:
+                raise MF6Error('Unsupported MF6 packages: ' + ', '.join(unsupported))
+            tdis = sim.tdis
+            if getattr(tdis, 'ats_filerecord', None) is not None and tdis.ats_filerecord.get_data() is not None:
+                raise MF6Error('Adaptive time stepping (ATS) unsupported')
+            length = str(dis.length_units.get_data()).lower()
+            if length not in ('meters', 'metres'):
+                raise MF6Error('MVP requires DIS LENGTH_UNITS METERS (viewer labels are metric)')
+            unit_name = str(tdis.time_units.get_data()).lower()
+            try:
+                unit = TimeUnit(unit_name)
+            except ValueError as exc:
+                raise MF6Error(f'Unsupported TDIS TIME_UNITS: {unit_name}') from exc
+            periods = tuple((float(r[0]), int(r[1]), float(r[2])) for r in tdis.perioddata.get_data())
+            times, _ = period_times(periods)
+            grid = StructuredGrid(int(dis.nlay.get_data()), int(dis.nrow.get_data()), int(dis.ncol.get_data()),
+                                  dis.delr.array, dis.delc.array, dis.top.array, dis.botm.array)
+            grid.validate()
+            raw = dis.idomain.array
+            domain = np.ones(grid.shape, dtype=np.int32) if raw is None else np.asarray(raw, dtype=np.int32)
+            if domain.shape != grid.shape or not np.isin(domain, [-1, 0, 1]).all():
+                raise MF6Error('Unsupported IDOMAIN values or shape')
+            # IDOMAIN=-1 is a pass-through cell, NOT a constant head (IBOUND=-1).
+            ibound = (domain > 0).astype(np.int32)
+            mg = model.modelgrid
+            transform = GridTransform(grid, x_origin=float(mg.xoffset), y_origin=float(mg.yoffset), rotation_deg=float(mg.angrot))
+            oc = model.get_package('OC')
+            if oc is None:
+                raise MF6Error('Missing OC package')
+            directory = Path(model.model_ws).resolve()
+            head = _output(oc, 'head_filerecord', directory, True)
+            cbc = _output(oc, 'budget_filerecord', directory, False)
+            source = MF6HeadSource(head, nlay=grid.nlay, nrow=grid.nrow, ncol=grid.ncol,
+                                   time_unit=unit, strict=True)
+            source.validate_index(grid.shape)
+            for point in source.time_axis.points:
+                key = (point.kstp, point.kper)
+                if key not in times or not math.isclose(point.totim, times[key], rel_tol=1e-7, abs_tol=1e-7):
+                    raise MF6Error(f'HDS time inconsistent with TDIS: {key}, TOTIM={point.totim}')
+            files = [self.path, directory / model.name_file.filename]
+            files.extend(directory / p.filename for p in model.packagelist)
+            files.append(self.path.parent / tdis.filename)
+            files.append(head)
+            if cbc is not None and cbc.is_file():
+                files.append(cbc)
+            warnings = ['MF6 MVP: CHD cells remain active; no dynamic constant-head classification.',
+                        'MF6 budgets contain saved CBC terms only; completeness not verified against listing. No layer/zone budget or particle tracking.']
+            if cbc is None or not cbc.is_file():
+                warnings.append('No saved OC budget file; heads remain available.')
+            metadata = ModelMetadata(name=model.name, source_format='mf6', length_unit='metres (MF6 DIS)',
+                time_unit=unit, source_files=tuple(str(p) for p in dict.fromkeys(files)),
+                warnings=tuple(warnings), adapter_version='mf6-mvp/0.1', hdry=-1e30, hnoflo=1e30,
+                budget_periods=periods, geometry_provenance={'heads': str(head), 'mf6_cbc': str(cbc) if cbc else '',
+                'idomain': 'IDOMAIN > 0 active; 0 and -1 masked', 'starting_heads': 'IC STRT is not a natural baseline'})
+            dataset = ModelDataset(grid, transform, BoundaryConditions(ibound), source, metadata)
+            dataset.validate()
+            return dataset
+        except Exception as exc:
+            if source is not None:
+                source.close()
+            if isinstance(exc, MF6Error):
+                raise
+            raise MF6Error(f'{self.path}: {exc}') from exc

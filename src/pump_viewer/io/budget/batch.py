@@ -16,6 +16,14 @@ def load_project(args):
         unit={0:TimeUnit.UNKNOWN,1:TimeUnit.SECONDS,2:TimeUnit.MINUTES,3:TimeUnit.HOURS,4:TimeUnit.DAYS,5:TimeUnit.YEARS}[d.itmuni]
         length='metres (project convention)' if d.lenuni==0 else ('metres (LENUNI=2)' if d.lenuni==2 else 'unknown')
         return BudgetProject(root,shape=(d.nlay,d.nrow,d.ncol),times=times,deltas=deltas,time_unit=unit,length_unit=length,mm4=mm4,zones_path=args.budget_zones)
+    from pump_viewer.io.modflow.mf6_adapter import simulation_namefile, MF6Adapter
+    nam = simulation_namefile(args.modflow)
+    if nam is not None and nam.is_file():
+        dataset = MF6Adapter(nam).load()
+        try:
+            return BudgetProject.from_dataset(dataset, zones_path=args.budget_zones)
+        finally:
+            dataset.close()
     from pump_viewer.io.modflow.detector import ModelFormatDetector
     import flopy
     info=ModelFormatDetector().detect(args.modflow)

@@ -13,6 +13,10 @@ def check_source(source: HeadDataSource, expected_shape: tuple[int, int, int], n
     try:
         axis = source.time_axis
         axis.validate()
+        validate_index = getattr(source, "validate_index", None)
+        if callable(validate_index):
+            validate_index(expected_shape)
+            return
         for idx in range(len(axis)):
             frame: NDArray = np.asarray(source.read_frame(idx))
             if frame.shape != expected_shape:

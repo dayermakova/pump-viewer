@@ -134,4 +134,7 @@ class LegacyModflowAdapter:
 
 
 def load_modflow_project(path: str | Path):
+    from .mf6_adapter import MF6Adapter, simulation_namefile
+    if simulation_namefile(path) is not None and simulation_namefile(path).is_file():
+        return MF6Adapter(path).load()
     return LegacyModflowAdapter(path).load()

@@ -18,3 +18,6 @@ __all__ += ['ModelFormatDetector', 'LegacyModflowError', 'LegacyModflowAdapter',
 # Shared implementation for I and future J, not a second CBC reader.
 from pump_viewer.io.budget import CellByCellBudgetSource
 __all__ += ['CellByCellBudgetSource']
+
+from .mf6_adapter import MF6Adapter, MF6Error
+__all__ += ["MF6Adapter", "MF6Error"]
