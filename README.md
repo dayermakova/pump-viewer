@@ -1,7 +1,7 @@
-# Pump Viewer 0.9.0 beta
+# Pump Viewer 0.10.0 beta
 
 Pump Viewer is a desktop post-processor for groundwater-model results. It reads
-supported PMWIN and MODFLOW-2005/NWT outputs and provides 2D maps, 3D layer views,
+supported PMWIN, MODFLOW-2005/NWT and MODFLOW 6 GWF/DIS outputs and provides 2D maps, 3D layer views,
 vertical sections, head/drawdown inspection, selected-cell values and supported
 budget/particle workflows.
 
@@ -21,6 +21,10 @@ the source model files.
 The macOS app is ad-hoc signed. It does not have a Developer ID signature and
 has not been notarized by Apple. Gatekeeper may warn or block the app on first
 launch. Do not describe this build as notarized.
+
+## MODFLOW 6 (new in 0.10.0 beta)
+
+Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, coupled/advanced packages, layer/zone budget and MF6 particles are not supported. See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
 
 ## Main capabilities
 
@@ -66,7 +70,7 @@ launch. Do not describe this build as notarized.
 
 ## Installation
 
-The initial release is source-only. A macOS binary will be provided only after
+The initial 0.9.0 beta release was source-only. This 0.10.0 beta is a local candidate, not a published release. A distributable macOS binary will be provided only after
 its separate licensing and release checks are complete. Once available:
 
 1. Download the macOS arm64 beta asset from GitHub Releases.

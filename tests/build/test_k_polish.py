@@ -26,9 +26,9 @@ def test_english_application_source_and_cli_help(capsys):
 
 def test_release_version():
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
-    assert project['project']['version'] == '0.9.0'
+    assert project['project']['version'] == '0.10.0'
     from pump_viewer import __version__
-    assert __version__ == '0.9.0'
+    assert __version__ == '0.10.0'
 
 
 def test_thin_model_default_vertical_exaggeration():
@@ -42,7 +42,7 @@ def test_cli_version_flag(capsys):
     with pytest.raises(SystemExit) as exc:
         main(['--version'])
     assert exc.value.code == 0
-    assert capsys.readouterr().out.strip() == 'pump-viewer 0.9.0 beta'
+    assert capsys.readouterr().out.strip() == 'pump-viewer 0.10.0 beta'
 
 
 def test_block_colour_scale_defaults_to_map_range():

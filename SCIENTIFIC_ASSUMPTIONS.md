@@ -1,4 +1,4 @@
-# Scientific assumptions — Pump Viewer 1.0
+# Scientific assumptions — Pump Viewer 0.10.0 beta
 
 Pump Viewer displays results computed by MODFLOW (and, experimentally, MT3DMS / IBS-SUB-SWT). It
 does not solve flow, transport or deformation. Everything below describes how stored results are

@@ -1,4 +1,4 @@
-"""Shared helpers for Pump Viewer 0.9.0 beta builds and platform smoke tests."""
+"""Shared helpers for Pump Viewer 0.10.0 beta builds and platform smoke tests."""
 from __future__ import annotations
 
 import hashlib

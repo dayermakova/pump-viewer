@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed checks for the public Pump Viewer 0.9.0 beta source tree."""
+"""Fail-closed checks for the public Pump Viewer 0.10.0 beta source tree."""
 from __future__ import annotations
 import fnmatch, json, re, subprocess, sys
 from pathlib import Path
@@ -23,10 +23,10 @@ spec = text("build/pump_viewer.spec")
 manifest = text("build/manifest.template.json")
 
 checks = [
-    ('__version__ = "0.9.0"' in init, "package __version__ must be 0.9.0"),
+    ('__version__ = "0.10.0"' in init, "package __version__ must be 0.10.0"),
     ('__release_channel__ = "beta"' in init, "release channel must be beta"),
-    ('version = "0.9.0"' in pyproject, "pyproject version must be 0.9.0"),
-    ("__display_version__" in cli and "0.9.0" not in cli, "CLI must use the central display version"),
+    ('version = "0.10.0"' in pyproject, "pyproject version must be 0.10.0"),
+    ("__display_version__" in cli and "0.10.0" not in cli, "CLI must use the central display version"),
     ("__display_version__" in ui, "GUI title/About must use the central display version"),
     ('"CFBundleShortVersionString": product_version()' in spec, "Info.plist short version must use the central version"),
     ('"CFBundleVersion": product_version()' in spec, "Info.plist build version must use the central version"),
@@ -36,14 +36,14 @@ for ok, msg in checks:
     if not ok: fail(msg)
 
 required = ["LICENSE","README.md","README.ru.md","THIRD_PARTY_NOTICES",
-            "RELEASE_NOTES_0.9.0-beta.md","KNOWN_LIMITATIONS.md","docs/index.html",
+            "RELEASE_NOTES_0.10.0-beta.md","CHANGELOG.md","MF6_MVP_01.md","KNOWN_LIMITATIONS.md","docs/index.html",
             "build/lic02.py","build/lgpl_replacement_test.sh"]
 for p in required:
     if not (ROOT/p).is_file(): fail(f"required public file missing: {p}")
 
 excluded_globs = [
     "README_H*.md","README_I.md","README_J.md","README_V1_STAGE*.md",
-    "RC1_PROVENANCE.md","V1_RELEASE_CHECKLIST.md","DELETE.txt","CHANGELOG.md","LINUX.md",
+    "RC1_PROVENANCE.md","V1_RELEASE_CHECKLIST.md","DELETE.txt","LINUX.md",
     "docs/briefs/*","docs/internal/*","docs/control_cells.md","docs/pmwin_discret.md",
     "docs/MODULES.md","docs/V1_stage9_checksums_*.txt",
     "build/README*.md","build/stage9*","build/rc_smoke.py",

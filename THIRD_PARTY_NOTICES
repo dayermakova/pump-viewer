@@ -1,10 +1,10 @@
-# THIRD-PARTY NOTICES — Pump Viewer 0.9.0 beta
+# THIRD-PARTY NOTICES — Pump Viewer 0.10.0 beta
 
 Pump Viewer application source code is licensed under the MIT License.
 Third-party components are **not** relicensed under MIT; each remains subject to
 its own license and applicable notice/source/relinking requirements.
 
-**Binary clearance status: pending.** The T13 audit found 1,087 native library
+**Binary clearance status: pending.** The T13 observations below refer to the earlier 0.9.0 beta app, not the new 0.10.0 build. FloPy 3.12.0 is a runtime dependency; reconcile its actual bundled files and license notices in the new artifact.  The T13 audit found 1,087 native library
 entries with `NOASSERTION` after excluding AppleDouble sidecar files. `NOASSERTION`
 means the audit script did not map the binary to its upstream package/license;
 it does not establish that the component is unlicensed. Do not treat this file as

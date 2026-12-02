@@ -1,6 +1,7 @@
 """MF6 CBC whole-model water budget, indexed via FloPy; never sum FLOW-JA-FACE."""
 from pathlib import Path
 import math
+from threading import RLock
 import numpy as np
 from .reader import BudgetFormatError, BudgetTerm
 
@@ -26,6 +27,7 @@ class MF6BudgetSource:
 
     def __init__(self, path, shape, times, deltas):
         from flopy.utils import CellBudgetFile
+        self._lock = RLock()
         self.path, self.shape = Path(path), tuple(shape)
         self._file = CellBudgetFile(str(path), precision='double')
         try:
@@ -67,19 +69,29 @@ class MF6BudgetSource:
         if not np.all(mask):
             raise BudgetFormatError('MF6 layer/zone budget not supported in MVP')
         parts = []
-        for i in self._entries[self._key(index)][name]:
-            # Indexed record read; do not aggregate nodes before splitting signs.
-            for data in self._file.get_data(idx=i):
-                parts.append(split_flows(name, data))
+        with self._lock:
+            if self._file is None:
+                raise BudgetFormatError('MF6 CBC source is closed')
+            for i in self._entries[self._key(index)][name]:
+                # Indexed record read; do not aggregate nodes before splitting signs.
+                records = self._file.get_data(idx=i)
+                if not records:
+                    raise BudgetFormatError(f'{name}: missing CBC record {i}')
+                for data in records:
+                    parts.append(split_flows(name, data))
         return BudgetTerm(name, math.fsum(p.inflow for p in parts), math.fsum(p.outflow for p in parts))
 
     def face_flows(self, index):
         raise BudgetFormatError('MF6 particle tracking is not supported in MVP')
 
     def close(self):
-        if getattr(self, '_file', None) is not None:
-            self._file.close()
-            self._file = None
+        lock = getattr(self, '_lock', None)
+        if lock is None:
+            return
+        with lock:
+            if getattr(self, '_file', None) is not None:
+                self._file.close()
+                self._file = None
 
     def __del__(self):
         self.close()

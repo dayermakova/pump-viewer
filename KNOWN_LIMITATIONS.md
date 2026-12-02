@@ -1,4 +1,4 @@
-# Known limitations — Pump Viewer 0.9.0 beta
+# Known limitations — Pump Viewer 0.10.0 beta
 
 ## Platform and distribution
 - macOS 26+ Apple Silicon (arm64) only.
@@ -9,6 +9,7 @@
 - Qt/PySide6 LGPL compliance and full native dependency license reconciliation are separate prerequisites for binary redistribution.
 
 ## Input formats and scientific scope
+- MF6: one GWF/DIS, explicit metres and supported TDIS units; saved heads and whole-domain CBC only. No DISV/DISU, ATS, coupled/advanced packages, MF6 particle tracking or layer/zone budgets. A balanced saved CBC is not proof of complete budget output. Large models are not benchmarked.
 - Native binary PMWIN `.POR` is unsupported.
 - Some observation and deformation file variants are unsupported; see `SUPPORTED_FORMATS.md`.
 - MT3DMS concentration workflow is experimental.

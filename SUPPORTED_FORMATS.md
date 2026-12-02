@@ -1,4 +1,4 @@
-# Supported formats — Pump Viewer 1.0
+# Supported formats — Pump Viewer 0.10.0 beta
 
 Pump Viewer reads model **results**; it never writes into model folders.
 
@@ -49,12 +49,13 @@ pathlines. For the entire domain the listing-file budget takes precedence when a
 PNG (map, 3D, section, budget, pathlines, time series), CSV (budget, time series, observations),
 MP4 (H.264 via external FFmpeg), GIF (one global 255-colour palette), PNG sequence; each with a JSON sidecar.
 
-## Scientific support matrix (1.0)
+## Scientific support matrix (0.10.0 beta)
 
-| Capability | Status in 1.0 |
+| Capability | Status in 0.10.0 beta |
 | --- | --- |
 | PMWIN Head | Supported |
 | MODFLOW-2005 / NWT | Supported within the verified variants |
+| MODFLOW 6 GWF/DIS | Beta: saved heads, explicit metric grid and whole-domain CBC |
 | Drawdown | Supported |
 | CBC / listing water budget | Supported |
 | Observations | Supported — coordinates and modelled series |
@@ -73,7 +74,7 @@ MP4 (H.264 via external FFmpeg), GIF (one global 255-colour palette), PNG sequen
 Pump Viewer is a post-processor of modelling results. It does not replace MODFLOW, MT3DMS or a
 soil-deformation solver and does not compute concentrations or settlements itself.
 
-### MODFLOW 6 (experimental MF6-MVP-01, development only)
+### MODFLOW 6 (0.10.0 beta, verified on two small solver models)
 
 Single GWF structured DIS, explicit metres, known TDIS units; saved HEAD and
 whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, coupled

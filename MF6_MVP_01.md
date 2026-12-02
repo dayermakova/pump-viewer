@@ -1,7 +1,7 @@
-# MF6-MVP-01 — integration and acceptance
+# MODFLOW 6 MVP — integration and acceptance (0.10.0 beta)
 
 Base: 9dbe192, archive SHA-256 `71aa4f1a8264478fbf5eaf299c01b45dc841095f60d2202dd877e6321aba1012`.
-Overlay includes only new/modified repository files. No version bump, binaries or generated data.
+MVP-01/02 were validated on Linux with FloPy 3.12.0 and MF6 6.8.2. MVP-03 sets the application version to 0.10.0 (beta channel). No solver or generated data is bundled.
 
 ## Linux x86_64 / Python 3.13
 
@@ -72,6 +72,9 @@ Or launch `pump-viewer` in a graphical session, toolbar **Open MODFLOW 6**, sele
 - Budget path follows OC; missing CBC leaves heads usable. Whole-model saved CBC terms only; no layer/zone budget and no comparison to listing during ordinary import. Partial save configuration can omit flows. Unknown CBC labels fail closed; FLOW-JA-FACE, DATA-SPDIS, DATA-SAT excluded. Cumulative/period volumes use the existing complete-step guard. No file modifications.
 - Model inputs are parsed through FloPy, with lazy IO; package/external-file provenance is not an exhaustive audit. Models with unsupported package semantics are rejected rather than approximated.
 
-## Return for cycle 2
+## Cycle 2 evidence (before MVP-03)
 
-Full pytest output, two `check_mf6_demo.py` JSON outputs, `mf6 -v`, CSV and JSON sidecar, and GUI screenshots/logs for map, 3D, section, budget and final drawdown. If a failure occurs include the full traceback and the case name. Do not publish a release or change version until real solver and GUI acceptance.
+- TWRI: 1,125 cells, one saved frame; open 0.514 s; CBC index 3.19 ms.
+- Transient: 240 cells, 11 saved frames; open 0.463 s; CBC index 7.97 ms.
+- Real solver tests: 14 passed in the MF6 test directory; full suite 508 passed, 23 skipped, 0 failed. Saved CBC rates compared to solver listings. Offscreen CLI exports and GUI startup passed; nine image exports recorded. These measurements do not establish large-model or native macOS GUI performance.
+- MVP-03 must be re-tested before local acceptance. See `MF6_MVP_03.md` for commands. No publication or distribution is authorized by this test result.

@@ -1,4 +1,4 @@
-# Pump Viewer 1.0 — User Guide
+# Pump Viewer 0.10.0 beta — User Guide
 
 ## 1. Starting the viewer
 

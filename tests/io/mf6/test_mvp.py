@@ -193,3 +193,30 @@ def test_real_flopy_tdis_filerecord(tmp_path, active):
             _reject_ats(tdis)
     else:
         _reject_ats(tdis)
+
+
+@pytest.mark.parametrize('value', [None, '', '   ', '.'])
+def test_invalid_oc_output_rejected(tmp_path, value):
+    from pump_viewer.io.modflow.mf6_adapter import _output, MF6Error
+    oc = types.SimpleNamespace(head_filerecord=types.SimpleNamespace(get_data=lambda: [(value,)]))
+    with pytest.raises(MF6Error, match='OC:'):
+        _output(oc, 'head_filerecord', tmp_path, True)
+
+
+def test_cbc_missing_record_and_closed_source(tmp_path, monkeypatch):
+    class Fake:
+        recordarray = np.array([(1, 1, b'WEL', 1., 1.)], dtype=[('kstp','i4'),('kper','i4'),('text','S16'),('totim','f8'),('delt','f8')])
+        def __init__(self, *args, **kwargs): pass
+        def get_data(self, idx): return []
+        def close(self): pass
+    monkeypatch.setitem(sys.modules, 'flopy.utils', types.SimpleNamespace(CellBudgetFile=Fake))
+    source = MF6BudgetSource(tmp_path/'case.cbc', (1, 1, 1), {(0, 0): 1.}, {(0, 0): 1.})
+    mask = np.ones((1, 1, 1), dtype=bool)
+    try:
+        with pytest.raises(ValueError, match='missing CBC record'):
+            source.gross_term(0, 'WEL', mask)
+    finally:
+        source.close()
+    with pytest.raises(ValueError, match='source is closed'):
+        source.gross_term(0, 'WEL', mask)
+    source.close()

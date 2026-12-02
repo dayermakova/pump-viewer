@@ -1,4 +1,4 @@
-# Pump Viewer 1.0 — CLI Reference
+# Pump Viewer 0.10.0 beta — CLI Reference
 
 `pump-viewer` (frozen builds: `PumpViewer` / `PumpViewer.exe`) either opens the GUI on a model or,
 when an `--export-*` / `--list-*` option is given, runs headless and exits.
@@ -51,7 +51,7 @@ Notes:
   successful export with that name exists, which stays untouched).
 - `--gui-smoke` is a platform self-test used by the release pipeline.
 
-## Full option list (verbatim `pump-viewer --help`, version 0.9.0 beta)
+## Full option list (verbatim `pump-viewer --help`, version 0.10.0 beta)
 
 ```text
 usage: pump-viewer [-h] [--version] [--pmwin PMWIN] [--modflow MODFLOW]
@@ -125,7 +125,7 @@ options:
   -h, --help            show this help message and exit
   --version             show program's version number and exit
   --pmwin PMWIN         PMWIN project directory
-  --modflow MODFLOW     Standard MF2005/NWT: path to .nam or directory
+  --modflow MODFLOW     MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory
   --baseline BASELINE   NPZ natural_heads or one-frame binary HEAD
   --export-map PNG      Batch-export 2D PNG and PNG.json
   --export-3d PNG       Batch-export 3D PNG and PNG.json

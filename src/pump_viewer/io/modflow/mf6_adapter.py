@@ -77,7 +77,12 @@ def _output(oc, name, directory, required):
         return None
     if len(rows) != 1:
         raise MF6Error(f'OC: multiple {name} outputs unsupported')
-    path = (directory / str(rows[0][0])).resolve()
+    value = rows[0][0]
+    if value is None or not str(value).strip():
+        raise MF6Error(f'OC: empty {name} filename')
+    path = (directory / str(value)).resolve()
+    if path.exists() and not path.is_file():
+        raise MF6Error(f'OC: {name} is not a regular file: {path}')
     if required and not path.is_file():
         raise MF6Error(f'Saved heads missing: {path}; run mf6 first')
     return path
