@@ -95,4 +95,8 @@ respective licenses; see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
 
 ### MF6 GWT (MVP-04, candidate)
 
-One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. Solver and GUI acceptance pending. [MVP-04 instructions](MF6_MVP_04.md).
+One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. MVP-05 solver, concentration exports and direct Mac GUI startup passed in reported acceptance; a full-suite linked-window teardown regression is addressed by MVP-06 and awaits verification. [MVP-04 instructions](MF6_MVP_04.md).
+
+### MF6 scenario comparison (MVP-06, local candidate)
+
+Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentration on matching DIS grids. No resampling; common saved TOTIM only. Map PNG + JSON, cellwise statistics, and independent comparison dialog. See [MVP-06 instructions](MF6_MVP_06.md).

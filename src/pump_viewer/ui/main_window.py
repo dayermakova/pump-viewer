@@ -4,9 +4,10 @@ from dataclasses import replace
 from pathlib import Path
 import json
 import logging
+import weakref
 import numpy as np
 import pyvista as pv
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QCoreApplication, QEvent
 from PySide6.QtGui import QAction, QImage, QPainter, QColor, QFont, QFontDatabase
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QDockWidget, QLabel,
@@ -63,6 +64,19 @@ def detect_cyrillic_font() -> str | None:
     return None
 
 
+def _weak_callback(method):
+    """VTK may outlive its Qt window; never let its callback own that window."""
+    ref = weakref.WeakMethod(method)
+    def callback(*args, **kwargs):
+        fn = ref()
+        if fn is not None:
+            owner = fn.__self__
+            import shiboken6
+            if shiboken6.isValid(owner) and not getattr(owner, '_closing', False):
+                return fn(*args, **kwargs)
+    return callback
+
+
 class MainWindow(QMainWindow):
     def __init__(self, pump=None, baseline=None, mapping=None, parent=None, *,
                  initial_mode="head", initial_layer=0, initial_time_index=0, transport=None):
@@ -74,6 +88,8 @@ class MainWindow(QMainWindow):
         self.transport_inventory = transport.inventory if transport is not None else None
         self._transport_windows = {}
         self._closing = False
+        self._camera_observer = None
+        self._interaction_observers = []
         self.resize(1500, 900)
         self.state = ViewerState()
         self.source_args = None   # set by the CLI: paths for the stage-8 export worker
@@ -101,7 +117,7 @@ class MainWindow(QMainWindow):
         self._label_timer = QTimer(self)
         self._label_timer.setSingleShot(True)
         self._label_timer.setInterval(120)
-        self._label_timer.timeout.connect(self._relabel_if_view_changed)
+        self._label_timer.timeout.connect(_weak_callback(self._relabel_if_view_changed))
         self._cyr_font = detect_cyrillic_font()
         self._cyr_font_family = self._register_cyrillic_font(self._cyr_font)
         self._scalar_title = None
@@ -163,6 +179,9 @@ class MainWindow(QMainWindow):
         mf6_action = QAction('Open MODFLOW 6', self)
         mf6_action.triggered.connect(self._open_mf6_project)
         toolbar.addAction(mf6_action)
+        compare_action = QAction("Compare MF6 scenarios", self)
+        compare_action.triggered.connect(self._open_comparison)
+        toolbar.addAction(compare_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
@@ -357,7 +376,7 @@ class MainWindow(QMainWindow):
         self.slider.setTracking(False)
         self.slider.sliderMoved.connect(self._preview_time)
         self.slider.valueChanged.connect(self._time_requested)
-        self.slider.sliderReleased.connect(lambda: QTimer.singleShot(0, self._immediate_time))
+        self.slider.sliderReleased.connect(lambda: QTimer.singleShot(0, self, _weak_callback(self._immediate_time)))
         timeline.addWidget(self.slider, stretch=1)
         self.time_label = QLabel('—')
         timeline.addWidget(self.time_label)
@@ -481,11 +500,11 @@ class MainWindow(QMainWindow):
         help_menu = self.menuBar().addMenu('Help')
         help_menu.addAction('About Pump Viewer').triggered.connect(self.show_about)
         try:
-            self.block_plot.iren.add_observer('StartInteractionEvent', self.animation.user_interaction)
+            self._observe_interactor(self.block_plot, 'StartInteractionEvent', self.animation.user_interaction)
         except Exception:
             pass
         self.observation_panel.exported.connect(lambda path: self.statusBar().showMessage(f'Ready | exported {path}'))
-        self.observation_panel.filters_changed = self._draw_observation_markers
+        self.observation_panel.filters_changed = _weak_callback(self._draw_observation_markers)
         self.observation_files = []
         self._series_cache = SeriesCache()
         self._series_request = 0
@@ -500,18 +519,19 @@ class MainWindow(QMainWindow):
         # Contour labels keep a minimum on-screen spacing: re-place them after
         # zoom/pan/resize (debounced; only label actors are rebuilt).
         try:
-            self.map_plot.camera.AddObserver('ModifiedEvent', self._schedule_relabel)
+            camera = self.map_plot.camera
+            self._camera_observer = (camera, camera.AddObserver('ModifiedEvent', _weak_callback(self._schedule_relabel)))
         except Exception:
             pass
         if self.map_plot.iren is not None:
             for event in ('EndInteractionEvent', 'MouseWheelForwardEvent', 'MouseWheelBackwardEvent'):
                 try:
-                    self.map_plot.iren.add_observer(event, self._schedule_relabel)
+                    self._observe_interactor(self.map_plot, event, self._schedule_relabel)
                 except Exception:
                     pass
             try:
                 self.map_plot.enable_point_picking(
-                    callback=self._map_point_picked,
+                    callback=_weak_callback(self._map_point_picked),
                     show_message=False,
                     show_point=False,
                     use_picker=True,
@@ -522,11 +542,54 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage('Map picking unavailable on this rendering platform')
         if self.block_plot.iren is not None:
             try:
-                self.block_plot.iren.add_observer('LeftButtonPressEvent', self._vtk_block_click)
+                self._observe_interactor(self.block_plot, 'LeftButtonPressEvent', self._vtk_block_click)
                 self._block_picking_enabled = True
             except (AttributeError, RuntimeError, TypeError):
                 self.statusBar().showMessage('3D picking unavailable on this rendering platform')
         self._update_scale_controls()
+
+    def _observe_interactor(self, plot, event, method):
+        iren = plot.iren
+        tag = iren.add_observer(event, _weak_callback(method))
+        self._interaction_observers.append((iren, tag))
+
+    def _detach_render_callbacks(self):
+        if self._camera_observer is not None:
+            camera, tag = self._camera_observer
+            self._camera_observer = None
+            try:
+                camera.RemoveObserver(tag)
+            except (AttributeError, RuntimeError):
+                pass
+        for iren, tag in self._interaction_observers:
+            try:
+                iren.remove_observer(tag)
+            except (AttributeError, RuntimeError, KeyError, TypeError):
+                pass
+        self._interaction_observers.clear()
+        for plot in (self.map_plot, self.block_plot):
+            timer = getattr(plot, 'render_timer', None)
+            if timer is not None:
+                timer.stop()
+            band_observer = getattr(plot, '_pv_legend_band_observer', None)
+            if band_observer is not None:
+                try:
+                    plot.ren_win.RemoveObserver(band_observer)
+                except (AttributeError, RuntimeError):
+                    pass
+                plot._pv_legend_band_observer = None
+            try:
+                plot.disable_picking()
+            except (AttributeError, RuntimeError):
+                pass
+
+    def _open_comparison(self):
+        from .scenario_compare import ComparisonDialog
+        source = self.source_args or {}
+        dialog = ComparisonDialog(self, scenario_a=source.get('modflow') or '',
+                                  baseline_a=source.get('baseline') or '')
+        dialog.exec()
+        dialog.deleteLater()
 
     def _create_view(self, title):
         panel = QWidget(self.splitter)
@@ -2398,7 +2461,7 @@ class MainWindow(QMainWindow):
         if not getattr(self, '_bottom_share_done', False):
             self._bottom_share_done = True
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(0, self.fit_bottom_share)
+            QTimer.singleShot(0, self, _weak_callback(self.fit_bottom_share))
 
     def fit_bottom_share(self, share=0.28):
         """Default bottom panel height: ~28 % of the window, so map + 3D keep most of the height."""
@@ -2482,7 +2545,7 @@ class MainWindow(QMainWindow):
         self._maximized = which
         from PySide6.QtCore import QTimer      # refit after the splitter has applied the new sizes
         if which is not None:
-            QTimer.singleShot(0, lambda: (self._reset_map_camera() if which == 'map' else self.fit_block()))
+            QTimer.singleShot(0, self, _weak_callback(self._reset_map_camera if which == 'map' else self.fit_block))
 
     def bottom_docks(self):
         return [d for d in (self.section_dock, self.budget_dock, self.particle_dock, self.observation_dock,
@@ -2887,6 +2950,7 @@ class MainWindow(QMainWindow):
         # Camera callbacks can be emitted by VTK while closing its render window.
         self._closing = True
         self._label_timer.stop()
+        self._detach_render_callbacks()
         self._contour_label_cache = None
         for w in list(self._transport_windows.values()):
             if not getattr(w, '_closing', False):
@@ -2899,6 +2963,10 @@ class MainWindow(QMainWindow):
         self.timer.stop()
         self.particle_panel._closed = True
         self.coordinator.shutdown()
+        # Workers are joined; discard stale queued callbacks before closing data.
+        for attr in ('_head_task', '_scale_task', '_section_head_scale_task', '_section_scale_task', '_series_pending'):
+            setattr(self, attr, None)
+        QCoreApplication.removePostedEvents(self, QEvent.Type.MetaCall)
         self.particle_panel.close_sources()
         project = getattr(self.budget_panel, 'project', None)
         if project is not None and getattr(project.cbc, 'domain_only', False):
@@ -2917,6 +2985,22 @@ class MainWindow(QMainWindow):
             reg = getattr(fw, '_transport_windows', None) if fw is not None else None
             for key in [k for k, v in (reg or {}).items() if v is self]:
                 del reg[key]
+            self.transport.flow_window = None
+            # No controller or panel callbacks should run after teardown.
+            for timer in self.findChildren(QTimer):
+                timer.stop()
+            for child in self.findChildren(QWidget):
+                child.blockSignals(True)
+            # Controllers/panels may be retained by third-party Qt/VTK wrappers.
+            # Break their back references only after all shutdown work is complete.
+            try:
+                self.animation.changed.disconnect(self.animation_panel.sync)
+            except (RuntimeError, TypeError):
+                pass
+            for name in ('animation', 'animation_panel', 'particle_panel', 'layers_panel'):
+                panel = getattr(self, name, None)
+                if panel is not None and getattr(panel, 'window', None) is self:
+                    panel.window = None
             self.deleteLater()
 
 
@@ -3053,7 +3137,7 @@ def _legend_band(plot):
             if abs(band.GetViewport()[3] - f) > 1e-3:
                 band.SetViewport(0.0, 0.0, 1.0, f)
                 main.SetViewport(0.0, f, 1.0, 1.0)
-        ren_win.AddObserver('StartEvent', _fit_band)
+        plot._pv_legend_band_observer = ren_win.AddObserver('StartEvent', _fit_band)
         _fit_band()
         return band
     except Exception:

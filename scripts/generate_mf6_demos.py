@@ -7,7 +7,7 @@ import numpy as np
 import flopy
 
 
-def build_case(folder, case, exe='mf6'):
+def build_case(folder, case, exe='mf6', *, pumping=-300.):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
     mf = flopy.mf6
@@ -36,7 +36,7 @@ def build_case(folder, case, exe='mf6'):
         conductivity = [10.,5.]
         icelltype = [0,0]
         chd = [((k,r,c),25.) for k in range(2) for r in range(10) for c in (0,11)]
-        wells = [((0,5,6),-300.)]
+        wells = [((0,5,6),float(pumping))]
         recharge = 0.0002
         initial = 25.
         unit = 'DAYS'

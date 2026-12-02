@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from collections import OrderedDict, deque
 import numpy as np
-from PySide6.QtCore import QObject, Signal, Slot, QRunnable, QThreadPool, QTimer, Qt
+from PySide6.QtCore import QObject, Signal, Slot, QRunnable, QThreadPool, QTimer, Qt, QCoreApplication, QEvent
 from .model import compute_bundle
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class Task(QRunnable):
     def run(self):
         try: self.signals.ready.emit((self.token, self.operation()))
         except Exception as exc: self.signals.error.emit(self.token, f'{type(exc).__name__}: {exc}')
+        finally: self.operation = None
 
 CACHE_LIMIT_BYTES = 64 * 2 ** 20   # numerical frame data only (V1 stage 3)
 PREFETCH_DEPTH = 3
@@ -67,12 +68,18 @@ class FrameCoordinator(QObject):
         self.pump = self.base = self.mapping = None
         self._tasks = set()
         self._closed = False
+        self._cached_payload = None
+        self._cache_timer = QTimer(self)
+        self._cache_timer.setSingleShot(True)
+        self._cache_timer.timeout.connect(self._deliver_cached)
     def bind(self, pump, base=None, mapping=None):
         if self.active:
             raise RuntimeError('cannot replace dataset while frame reader is active')
         self.generation += 1
         self.sequence += 1
         self._clear_cache()
+        self._cache_timer.stop()
+        self._cached_payload = None
         self.pump, self.base, self.mapping = pump, base, mapping
         self.pending = None
         self.prefetch_queue.clear()
@@ -115,10 +122,20 @@ class FrameCoordinator(QObject):
             self.cache.move_to_end(index)
             self.pending = None
             # Recheck token after returning to event loop.
-            QTimer.singleShot(0, lambda b=bundle, t=token: self._cached(t, b))
+            self._queue_cached(token, bundle)
             return
         self.pending = token
         self._dispatch()
+    def _queue_cached(self, token, bundle):
+        self._cached_payload = (token, bundle)
+        self._cache_timer.start(0)
+
+    @Slot()
+    def _deliver_cached(self):
+        payload, self._cached_payload = self._cached_payload, None
+        if payload is not None:
+            self._cached(*payload)
+
     def _cached(self, token, bundle):
         if not self._closed and token[:2] == (self.generation, self.sequence):
             self.frame_ready.emit(replace(bundle, generation=token[0], request_id=token[1]))
@@ -132,7 +149,7 @@ class FrameCoordinator(QObject):
         gen, req, index = token
         if index in self.cache:          # e.g. finished by a read-ahead meanwhile
             self.cache.move_to_end(index)
-            QTimer.singleShot(0, lambda b=self.cache[index], t=token: self._cached(t, b))
+            self._queue_cached(token, self.cache[index])
             return
         self.active = True
         self.busy_changed.emit(True)
@@ -183,6 +200,13 @@ class FrameCoordinator(QObject):
         self._dispatch()
     def shutdown(self):
         self._closed = True
+        self._cache_timer.stop()
+        self._cached_payload = None
         self.pending = None
         self.prefetch_queue.clear()
         self.pool.waitForDone()
+        QCoreApplication.removePostedEvents(self, QEvent.Type.MetaCall)
+        self._tasks.clear()
+        self.active = False
+        self._clear_cache()
+        self.pump = self.base = self.mapping = None

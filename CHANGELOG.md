@@ -2,6 +2,9 @@
 
 ## 0.10.0 beta — local candidate
 
+- MVP-06: cellwise MF6 scenario differences (B minus A), head/drawdown/GWT, independent comparison GUI, symmetric map PNG and JSON statistics, paired synthetic benchmarks. Hardened linked-window teardown with weak VTK observers and cancellable queued delivery; full target-stack acceptance pending.
+- MVP-05 reported acceptance: 41 MF6, 12 MT3DMS, six concentration PNG/JSON exports and direct Mac concentration GUI passed; full run 536 passed, 23 skipped, one linked-window release failure.
+
 - MVP-05 local candidate: CLI concentration map/3D/section PNG and JSON exports, direct concentration GUI startup at saved transport TOTIM, and safer contour-label callbacks during QtInteractor shutdown.
 - MVP-04: coupled GWF/GWT DIS import, concentration views and cell series. Linux acceptance reported: plume solved normally; 28 MF6 tests and 12 MT3DMS tests passed; the remaining GUI regression and missing export/startup paths are addressed by MVP-05, pending full acceptance.
 

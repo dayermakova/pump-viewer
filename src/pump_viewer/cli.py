@@ -106,7 +106,11 @@ def _batch_section(args, contour_step, *, dataset=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='pump-viewer')
+    actual = list(sys.argv[1:] if argv is None else argv)
+    if actual and actual[0] == "compare":
+        from .comparison_cli import main as compare_main
+        return compare_main(actual[1:])
+    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Use pump-viewer compare --help for MF6 scenario comparison.")
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
     parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')

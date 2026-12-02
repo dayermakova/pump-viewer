@@ -6,7 +6,7 @@ import shutil
 import numpy as np
 
 
-def build_case(folder, exe='mf6'):
+def build_case(folder, exe='mf6', *, injection_concentration=100.):
     import flopy
     mf = flopy.mf6
     folder = Path(folder)
@@ -23,7 +23,7 @@ def build_case(folder, exe='mf6'):
     mf.ModflowGwfic(gwf, strt=15.)
     mf.ModflowGwfnpf(gwf, icelltype=0, k=10., save_specific_discharge=True)
     mf.ModflowGwfchd(gwf, pname='CHD-1', auxiliary=['CONCENTRATION'], stress_period_data=[((k,r,c), h,0.) for k in range(2) for r in range(10) for c,h in ((0,16.),(19,14.))])
-    mf.ModflowGwfwel(gwf, pname='WEL-1', auxiliary=['CONCENTRATION'], stress_period_data=[((0,5,3), 10., 100.)])
+    mf.ModflowGwfwel(gwf, pname='WEL-1', auxiliary=['CONCENTRATION'], stress_period_data=[((0,5,3), 10., float(injection_concentration))])
     mf.ModflowGwfoc(gwf, head_filerecord='flow.hds', budget_filerecord='flow.cbc', saverecord=[('HEAD','ALL'),('BUDGET','ALL')])
     gwt = mf.ModflowGwt(sim, modelname='solute', save_flows=True)
     ims = mf.ModflowIms(sim, filename='solute.ims', outer_dvclose=1e-9, inner_dvclose=1e-10, linear_acceleration='BICGSTAB')
