@@ -24,7 +24,7 @@ launch. Do not describe this build as notarized.
 
 ## MODFLOW 6 (new in 0.10.0 beta)
 
-Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, other coupled models/advanced GWF packages, layer/zone budget and MF6 particles are not supported. See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, other coupled models/advanced GWF packages and MF6 particles are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08 candidate). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
 
 ## Main capabilities
 
@@ -100,3 +100,7 @@ One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentr
 ### MF6 scenario comparison (MVP-06, local candidate)
 
 Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentration on matching DIS grids. No resampling; common saved TOTIM only. Map PNG + JSON, cellwise statistics, and independent comparison dialog. See [MVP-06 instructions](MF6_MVP_06.md).
+
+### Zone Budget (MVP-08, local candidate)
+
+Saved CBC rates by user-defined zones, directed inter-zone transfers, component and total IN/OUT tables, PNG/CSV/JSON exports. Supports MF6 DIS with its matching binary grid and basic classic CBC terms. See [MVP-08 instructions](MF6_MVP_08.md).

@@ -185,6 +185,9 @@ class MainWindow(QMainWindow):
         calibration_action = QAction("Calibration", self)
         calibration_action.triggered.connect(self._open_calibration)
         toolbar.addAction(calibration_action)
+        zone_action = QAction("Zone Budget", self)
+        zone_action.triggered.connect(self._open_zonebudget)
+        toolbar.addAction(zone_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
@@ -585,6 +588,14 @@ class MainWindow(QMainWindow):
                 plot.disable_picking()
             except (AttributeError, RuntimeError):
                 pass
+
+    def _open_zonebudget(self):
+        from .zonebudget_dialog import ZoneBudgetDialog
+        source = self.source_args or {}
+        dialog = ZoneBudgetDialog(self, project=source.get("modflow") or source.get("pmwin") or "",
+                                  pmwin=bool(source.get("pmwin")))
+        dialog.exec()
+        dialog.deleteLater()
 
     def _open_calibration(self):
         from .calibration_dialog import CalibrationDialog

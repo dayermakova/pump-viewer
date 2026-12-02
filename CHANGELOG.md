@@ -2,7 +2,11 @@
 
 ## 0.10.0 beta — local candidate
 
-- MVP-06: cellwise MF6 scenario differences (B minus A), head/drawdown/GWT, independent comparison GUI, symmetric map PNG and JSON statistics, paired synthetic benchmarks. Hardened linked-window teardown with weak VTK observers and cancellable queued delivery; full target-stack acceptance pending.
+- MVP-08 candidate: saved-rate zone budgets for structured MF6 and basic classic CBC, directed transfers, table/chart GUI, CSV/PNG/JSON exports, analytic benchmark. Real solver and Qt acceptance pending.
+- MVP-07 accepted (reported): measured vs calculated head calibration, 565 passed / 23 skipped, synthetic RMSE 0.223607 m.
+- MVP-06 accepted (reported): two full runs 553 passed / 23 skipped and Mac comparison GUI.
+
+- MVP-06: cellwise MF6 scenario differences (B minus A), head/drawdown/GWT, independent comparison GUI, symmetric map PNG and JSON statistics, paired synthetic benchmarks. Hardened linked-window teardown with weak VTK observers and cancellable queued delivery; subsequently accepted on the target stack.
 - MVP-05 reported acceptance: 41 MF6, 12 MT3DMS, six concentration PNG/JSON exports and direct Mac concentration GUI passed; full run 536 passed, 23 skipped, one linked-window release failure.
 
 - MVP-05 local candidate: CLI concentration map/3D/section PNG and JSON exports, direct concentration GUI startup at saved transport TOTIM, and safer contour-label callbacks during QtInteractor shutdown.

@@ -156,7 +156,7 @@ class MF6Adapter:
             if cbc is not None and cbc.is_file():
                 files.append(cbc)
             warnings = ['MF6 MVP: CHD cells remain active; no dynamic constant-head classification.',
-                        'MF6 budgets contain saved CBC terms only; completeness not verified against listing. No layer/zone budget or particle tracking.']
+                        'MF6 budgets contain saved CBC terms only; completeness not verified against listing. Original budget panel is domain-only; use Zone Budget for saved zonal rates. No particle tracking.']
             if cbc is None or not cbc.is_file():
                 warnings.append('No saved OC budget file; heads remain available.')
             metadata = ModelMetadata(name=model.name, source_format='mf6', length_unit='metres (MF6 DIS)',

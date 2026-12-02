@@ -277,13 +277,13 @@ class BudgetProject:
             obj.directory = Path(md.source_files[0]).parent
             obj.shape, obj.time_unit, obj.length_unit = dataset.grid.shape, md.time_unit, md.length_unit
             obj.times, obj.deltas = times, deltas
-            obj.errors = ['MF6 MVP: saved CBC terms only; completeness not verified against listing. Layer/zone budgets and particle tracking unavailable.']
+            obj.errors = ['MF6 MVP: saved CBC terms only; completeness not verified against listing. Original budget panel is domain-only; use Zone Budget for saved zonal rates. Particle tracking unavailable.']
             obj.listing = obj.listing_path = obj.cbc = obj.service = obj.zones = obj.zone_source = None
             obj._listing = {}; obj.keys = ()
             raw = md.geometry_provenance.get('mf6_cbc')
             obj.cbc_path = Path(raw) if raw else None
             if zones_path:
-                obj.errors.append('MF6 zone map ignored: unsupported in MVP')
+                obj.errors.append('MF6 zone map ignored in original budget panel; use zonebudget subcommand or Zone Budget dialog')
             if obj.cbc_path and obj.cbc_path.is_file():
                 try:
                     obj.cbc = MF6BudgetSource(obj.cbc_path, obj.shape, times, deltas)

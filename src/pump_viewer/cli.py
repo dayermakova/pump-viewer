@@ -107,13 +107,16 @@ def _batch_section(args, contour_step, *, dataset=None):
 
 def main(argv=None):
     actual = list(sys.argv[1:] if argv is None else argv)
+    if actual and actual[0] == "zonebudget":
+        from .zonebudget_cli import main as zonebudget_main
+        return zonebudget_main(actual[1:])
     if actual and actual[0] == "calibrate":
         from .calibration_cli import main as calibration_main
         return calibration_main(actual[1:])
     if actual and actual[0] == "compare":
         from .comparison_cli import main as compare_main
         return compare_main(actual[1:])
-    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Use pump-viewer compare --help or pump-viewer calibrate --help.")
+    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget (each supports --help).")
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
     parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')

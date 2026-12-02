@@ -78,7 +78,7 @@ soil-deformation solver and does not compute concentrations or settlements itsel
 
 Single GWF structured DIS, explicit metres, known TDIS units; saved HEAD and
 whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, other coupled
-models, advanced packages, layer/zone budgets or MF6 particle tracking.
+models, advanced packages or MF6 particle tracking. Separate saved-rate zone budgets are provided by MVP-08; see below.
 See [MF6_MVP_01.md](MF6_MVP_01.md) for the acceptance procedure and limitations.
 
 ### MF6 GWT (MVP-04, candidate)
@@ -88,3 +88,7 @@ One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentr
 ### MF6 scenario comparison (MVP-06, local candidate)
 
 Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentration on matching DIS grids. No resampling; common saved TOTIM only. Map PNG + JSON, cellwise statistics, and independent comparison dialog. See [MVP-06 instructions](MF6_MVP_06.md).
+
+### Zone Budget (MVP-08, local candidate)
+
+Structured MF6 GWF DIS with matching GRB + CBC; classic PMWIN/MF2005 CBC with basic supported terms and directional faces. Requires readable heads and model grid. Zone IDs from integer NPY, complete indexed CSV or supported text arrays. Rates at saved CBC TOTIM only; no cumulative volumes or solute mass balance. See [MF6_MVP_08.md](MF6_MVP_08.md).

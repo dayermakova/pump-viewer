@@ -9,7 +9,7 @@
 - Qt/PySide6 LGPL compliance and full native dependency license reconciliation are separate prerequisites for binary redistribution.
 
 ## Input formats and scientific scope
-- MF6: one GWF/DIS, explicit metres and supported TDIS units; saved heads and whole-domain CBC only. No DISV/DISU, ATS, other coupled models/advanced GWF packages, MF6 particle tracking or layer/zone budgets. A balanced saved CBC is not proof of complete budget output. Large models are not benchmarked.
+- MF6: one GWF/DIS, explicit metres and supported TDIS units; saved heads and whole-domain CBC in the original budget panel. The separate MVP-08 Zone Budget dialog supports saved zonal rates. No DISV/DISU, ATS, other coupled models/advanced GWF packages, or MF6 particle tracking. A balanced saved CBC is not proof of complete budget output. Large models are not benchmarked.
 - Native binary PMWIN `.POR` is unsupported.
 - Some observation and deformation file variants are unsupported; see `SUPPORTED_FORMATS.md`.
 - MT3DMS concentration workflow is experimental.
