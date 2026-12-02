@@ -129,10 +129,25 @@ def _write_metadata(path, metadata):
         encoding='utf-8')
 
 
+def _field_label(pump, args):
+    if getattr(pump.metadata, 'quantity', None) == 'concentration':
+        return 'Concentration', pump.metadata.quantity_units
+    return ('Δh' if args.mode == 'drawdown' else 'Head'), 'm'
+
+
+def _field_metadata(pump, args):
+    label, units = _field_label(pump, args)
+    if label == 'Concentration':
+        return {'data_mode': 'concentration', 'quantity_units': units,
+                'component_id': getattr(pump.metadata, 'transport_component_id', None)}
+    return {'data_mode': args.mode}
+
+
 def _export_map(pump, bundle, args, *, values, valid, color_range, contour_step, size):
     import pyvista as pv
     from .geometry import map_grid, set_values
 
+    label, units = _field_label(pump, args)
     path = Path(args.export_map)
     path.parent.mkdir(parents=True, exist_ok=True)
     mesh = map_grid(pump)
@@ -150,13 +165,13 @@ def _export_map(pump, bundle, args, *, values, valid, color_range, contour_step,
         _add_contours(plotter, pump, values[args.layer - 1], valid[args.layer - 1], contour_step,
                       dark=getattr(args, 'mode', 'head') == 'drawdown')     # RC-05
         scalar_bar = plotter.add_scalar_bar(
-            title='Δh, m' if args.mode == 'drawdown' else 'Head, m',
+            title=f'{label}, {units}',
             mapper=actor.mapper, vertical=False, position_x=.25, position_y=.035,
             width=.55, height=.08, title_font_size=18, label_font_size=14,
             n_labels=5, fmt='%.2f')
         _configure_scalar_bar_font(scalar_bar, font_path)
         model = _display_name(pump)
-        plotter.add_text(f'{model} | Map | L{args.layer} | {"Δh" if args.mode == "drawdown" else "Head"}',
+        plotter.add_text(f'{model} | Map | L{args.layer} | {label}',
                          position='upper_left', font_size=13, color='#172535', font_file=font_path)
         plotter.add_text(
             f'TOTIM {bundle.totim:g} {_time_unit(pump)} | range {_range_label(color_range)}',
@@ -173,7 +188,7 @@ def _export_map(pump, bundle, args, *, values, valid, color_range, contour_step,
         'model': _display_name(pump), 'source_files': pump.metadata.source_files,
         'time_index': bundle.time_index, 'totim': bundle.totim,
         'time_unit': _time_unit(pump), 'layer': args.layer,
-        'data_mode': args.mode, 'color_range': color_range, 'view': 'map',
+        **_field_metadata(pump, args), 'color_range': color_range, 'view': 'map',
         'length_unit': pump.metadata.length_unit, 'warnings': pump.metadata.warnings,
         'contour_interval': contour_step, 'invalid_cell_color': 'lightgray',
         'scale_scope': 'per layer, all saved times' if args.mode == 'head' else args.scale,
@@ -184,6 +199,7 @@ def _export_block(pump, bundle, args, *, values, valid, map_range, full_range, s
     import pyvista as pv
     from .geometry import block_layer, set_values
 
+    field_label, units = _field_label(pump, args)
     path = Path(args.export_3d)
     path.parent.mkdir(parents=True, exist_ok=True)
     scope = getattr(args, 'block_scope', 'all')
@@ -220,7 +236,7 @@ def _export_block(pump, bundle, args, *, values, valid, map_range, full_range, s
         plotter.add_axes()
         _add_reference(plotter, pump, block=True, ve=ve)
         scalar_bar = plotter.add_scalar_bar(
-            title='Δh, m' if args.mode == 'drawdown' else 'Head, m',
+            title=f'{field_label}, {units}',
             mapper=first_actor.mapper, vertical=False, position_x=.25, position_y=.035,
             width=.55, height=.08, title_font_size=18, label_font_size=14,
             n_labels=5, fmt='%.2f')
@@ -233,7 +249,7 @@ def _export_block(pump, bundle, args, *, values, valid, map_range, full_range, s
         plotter.reset_camera()
         label = 'All layers' if scope == 'all' else f'L{args.layer}'
         model = _display_name(pump)
-        plotter.add_text(f'{model} | 3D block | {label} | {"Δh" if args.mode == "drawdown" else "Head"}',
+        plotter.add_text(f'{model} | 3D block | {label} | {field_label}',
                          position='upper_left', font_size=13, color='#172535', font_file=font_path)
         plotter.add_text(
             f'TOTIM {bundle.totim:g} {_time_unit(pump)} | VE ×{ve:g} | X east, Y north, Z up',
@@ -249,7 +265,7 @@ def _export_block(pump, bundle, args, *, values, valid, map_range, full_range, s
         'model': _display_name(pump), 'source_files': pump.metadata.source_files,
         'time_index': bundle.time_index, 'totim': bundle.totim,
         'time_unit': _time_unit(pump), 'layer': args.layer,
-        'data_mode': args.mode, 'color_range': block_range,
+        **_field_metadata(pump, args), 'color_range': block_range,
         'block_scope': scope, 'block_color_scale': effective_color_scope,
         'vertical_exaggeration': ve, 'view': 'block',
         'length_unit': pump.metadata.length_unit, 'warnings': pump.metadata.warnings,
@@ -260,12 +276,13 @@ def _export_block(pump, bundle, args, *, values, valid, map_range, full_range, s
         'visible_layer_count': layer_count, 'renderer': 'pyvista-off-screen'})
 
 
-def run(args, *, contour_step=None, size=(1920, 1080)):
+def run(args, *, contour_step=None, size=(1920, 1080), dataset=None):
     """Render requested map/block PNGs without Qt or pyvistaqt."""
     from pump_viewer.cli import _time_index
 
-    pump, baseline, mapping = (open_scenario(args.pmwin, args.baseline) if args.pmwin
-                               else open_modflow_scenario(args.modflow, args.baseline))
+    pump, baseline, mapping = ((dataset, None, None) if dataset is not None else
+                               (open_scenario(args.pmwin, args.baseline) if args.pmwin
+                                else open_modflow_scenario(args.modflow, args.baseline)))
     try:
         if args.layer > pump.grid.nlay:
             raise ValueError(f'Layer {args.layer} outside 1..{pump.grid.nlay}')
@@ -301,6 +318,7 @@ def run(args, *, contour_step=None, size=(1920, 1080)):
                           map_range=map_range, full_range=full_range, size=size, ve=ve)
         return 0
     finally:
-        if baseline is not None:
-            baseline.close()
-        pump.close()
+        if dataset is None:
+            if baseline is not None:
+                baseline.close()
+            pump.close()

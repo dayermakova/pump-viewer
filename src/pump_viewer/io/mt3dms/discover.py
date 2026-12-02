@@ -124,5 +124,6 @@ def component_dataset(pump, component, source=None):
         adapter_version='pump_viewer.io.mt3dms', hdry=-1e30 if is_gwt else None, hnoflo=cinact)
     md.quantity = 'concentration'
     md.quantity_units = component.units
+    md.transport_component_id = component.id
     md.transport_mask_status = mask.status if mask is not None else 'unknown'
     return ModelDataset(pump.grid, pump.transform, BoundaryConditions(np.asarray(icb, dtype=np.int64)), src, md)

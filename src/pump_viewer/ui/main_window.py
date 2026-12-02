@@ -21,7 +21,7 @@ from .view_defaults import default_vertical_exaggeration, choose_block_color_ran
 from .geometry import map_grid, block_layer, set_values, decode_cell_id, pick_map
 from .head_scale import scan_head_ranges
 from .contours import (contour_segments, add_contour_labels, contour_label_candidates, thin_contour_labels,
-                       label_min_distance, screen_label_distance, visible_candidates)
+                       label_min_distance, screen_label_distance, visible_candidates, render_window_size)
 from .drawdown_scale import scan_drawdown_ranges, choose_drawdown_range
 from .scale_geometry import reference_geometry
 from .font_resources import bundled_cyrillic_font
@@ -73,6 +73,7 @@ class MainWindow(QMainWindow):
         self.transport = transport
         self.transport_inventory = transport.inventory if transport is not None else None
         self._transport_windows = {}
+        self._closing = False
         self.resize(1500, 900)
         self.state = ViewerState()
         self.source_args = None   # set by the CLI: paths for the stage-8 export worker
@@ -982,13 +983,22 @@ class MainWindow(QMainWindow):
                 pass
 
     def _map_view_key(self):
-        cam = self.map_plot.camera
-        return (round(float(cam.GetParallelScale()), 3), round(float(cam.GetDistance()), 3),
-                tuple(round(float(v), 2) for v in cam.GetFocalPoint()[:2]),
-                tuple(int(v) for v in self.map_plot.window_size))
+        if self._closing:
+            return None
+        try:
+            size = render_window_size(self.map_plot)
+            if size is None:
+                return None
+            cam = self.map_plot.camera
+            return (round(float(cam.GetParallelScale()), 3), round(float(cam.GetDistance()), 3),
+                    tuple(round(float(v), 2) for v in cam.GetFocalPoint()[:2]), size)
+        except (AttributeError, RuntimeError):
+            return None
 
     def _place_contour_labels(self, render=True):
         """Place labels with a minimum on-screen spacing for the current zoom."""
+        if self._closing:
+            return
         self._clear_contour_labels()
         self._contour_label_texts = []
         cache = self._contour_label_cache
@@ -1011,10 +1021,14 @@ class MainWindow(QMainWindow):
                                text_color=label_text, shape_color=shape_color, render=render)
 
     def _schedule_relabel(self, *_):
-        self._label_timer.start()
+        if not self._closing:
+            self._label_timer.start()
 
     def _relabel_if_view_changed(self):
-        if self._contour_label_cache is None or self._map_view_key() == self._label_view_key:
+        if self._closing or self._contour_label_cache is None:
+            return
+        key = self._map_view_key()
+        if key is None or key == self._label_view_key:
             return
         self._place_contour_labels()
         self.map_plot.render()
@@ -2819,17 +2833,22 @@ class MainWindow(QMainWindow):
                 self.transport.flow_window.open_concentration(cid)
         # in the flow window the selection is used when Concentration is chosen
 
-    def open_concentration(self, component_id=None):
-        """Open (or raise) the concentration window of one MT3DMS component."""
+    def open_concentration(self, component_id=None, *, totim=None):
+        """Open or raise the component, optionally at an exact transport TOTIM."""
         from pump_viewer.io.mt3dms import RESULTS_NOT_FOUND, component_dataset, TransportFileError
         inv = self.transport_inventory
         if self.transport is not None:
             fw = self.transport.flow_window
-            return fw.open_concentration(component_id) if fw is not None else None
+            return fw.open_concentration(component_id, totim=totim) if fw is not None else None
         if inv is None or not inv.found:
             self.statusBar().showMessage(RESULTS_NOT_FOUND)
             return None
-        comp = next((c for c in inv.components if c.id == component_id), inv.components[0])
+        comp = inv.components[0] if component_id is None else next(
+            (c for c in inv.components if c.id == component_id), None)
+        if comp is None:
+            self.statusBar().showMessage(f'Unknown transport component: {component_id}')
+            return None
+        from pump_viewer.cli import _time_index
         w = self._transport_windows.get(comp.id)
         if w is None or getattr(w, '_closing', False):
             try:
@@ -2837,10 +2856,17 @@ class MainWindow(QMainWindow):
             except (TransportFileError, OSError) as exc:
                 self.statusBar().showMessage(f'Error | Transport: {exc}')
                 return None
-            w = MainWindow(ds, None, None, initial_layer=self.state.primary_layer,
-                           transport=TransportContext(inv, comp, self))
+            try:
+                index = _time_index(ds.heads.time_axis, totim)
+                w = MainWindow(ds, None, None, initial_layer=self.state.primary_layer,
+                               initial_time_index=index, transport=TransportContext(inv, comp, self))
+            except BaseException:
+                ds.close()
+                raise
             w.setGeometry(self.geometry())
             self._transport_windows[comp.id] = w
+        elif totim is not None:
+            w.request_frame(_time_index(w.pump.heads.time_axis, totim))
         w.show(); w.raise_(); w.activateWindow()
         return w
 
@@ -2855,6 +2881,13 @@ class MainWindow(QMainWindow):
             super().deleteLater()
 
     def closeEvent(self, event):
+        if self._closing:
+            event.accept()
+            return
+        # Camera callbacks can be emitted by VTK while closing its render window.
+        self._closing = True
+        self._label_timer.stop()
+        self._contour_label_cache = None
         for w in list(self._transport_windows.values()):
             if not getattr(w, '_closing', False):
                 w.close()
@@ -2863,7 +2896,6 @@ class MainWindow(QMainWindow):
             self.animation.shutdown()
         if hasattr(self, 'animation_panel'):
             self.animation_panel.shutdown_export()
-        self._closing = True
         self.timer.stop()
         self.particle_panel._closed = True
         self.coordinator.shutdown()

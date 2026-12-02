@@ -158,11 +158,37 @@ def label_min_distance(dataset, fraction=0.08):
     return fraction * min(float(np.sum(g.delr)), float(np.sum(g.delc)))
 
 
+def render_window_size(plotter):
+    """Return a live drawable size without relying on QtInteractor.window_size.
+
+    QtInteractor does not guarantee the PyVista Plotter property, especially
+    during teardown. Prefer the VTK render window; a closed plotter has no size.
+    """
+    for name in ('render_window', 'ren_win'):
+        try:
+            window = getattr(plotter, name, None)
+            if window is not None:
+                w, h = map(int, window.GetSize())
+                if w > 0 and h > 0:
+                    return w, h
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            continue
+    try:
+        w, h = map(int, plotter.window_size)
+        if w > 0 and h > 0:
+            return w, h
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        pass
+    return None
+
+
 def _view_extent(plotter):
     """World height and width visible in a top-down map view, and the centre."""
     cam = plotter.camera
-    w, h = (int(v) for v in plotter.window_size)
-    w, h = max(w, 1), max(h, 1)
+    size = render_window_size(plotter)
+    if size is None:
+        raise ValueError('Render window unavailable')
+    w, h = size
     if cam.GetParallelProjection():
         world_h = 2.0 * float(cam.GetParallelScale())
     else:

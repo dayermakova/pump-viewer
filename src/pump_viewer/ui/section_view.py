@@ -395,6 +395,24 @@ def export_section(canvas, path, pump, baseline=None, *, size=None, mapping=None
         'baseline_time_index':None if baseline is None or mapping is None else mapping.baseline_index(profile.time_index,pump,baseline),
         'warnings':list(pump.metadata.warnings)+list(geom.warnings)+list(geom.features.warnings),
     }
+    if getattr(pump.metadata, 'quantity', None) == 'concentration':
+        # Do not advertise concentrations as heads or compare them with elevations.
+        metadata['data_mode'] = 'concentration'
+        metadata['quantity_units'] = pump.metadata.quantity_units
+        metadata['component_id'] = getattr(pump.metadata, 'transport_component_id', None)
+        metadata['concentration_source_format'] = metadata.pop('head_source_format')
+        metadata['concentration_source_path'] = metadata.pop('head_source_path')
+        metadata['concentration_percentile'] = metadata.pop('drawdown_percentile')
+        stats = metadata['quality_statistics']
+        stats['concentration_source_path'] = stats.pop('head_source_path')
+        stats.pop('checked_layers', None)
+        for row in stats['layers']:
+            row.pop('below_bottom_head', None)
+            row.pop('suspect_head', None)
+            for old, new in (('raw_head', 'raw_concentration'), ('shown_head', 'shown_concentration'),
+                             ('head_missing_other', 'concentration_missing_other'),
+                             ('zero_heads', 'zero_concentrations')):
+                row[new] = row.pop(old)
     path.with_suffix(path.suffix+'.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
     return path
 

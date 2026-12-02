@@ -1,7 +1,102 @@
-"""Headless MT3DMS commands (V1 stage 4): list components, concentration series CSV/PNG."""
+"""MT3DMS / MF6 GWT inventory, concentration exports and GUI startup."""
 from __future__ import annotations
 import os
 import sys
+import math
+from copy import copy
+
+
+def _spatial_requested(args):
+    return bool(args.export_map or args.export_3d or args.export_section)
+
+
+def _validate_spatial(args, ds):
+    """Use the concentration axis; never select a frame on the flow axis."""
+    from .cli import _time_index
+    _time_index(ds.heads.time_axis, args.totim)
+    g = ds.grid
+    if not 1 <= args.layer <= g.nlay:
+        raise ValueError(f'Layer {args.layer} outside 1..{g.nlay}')
+    line = any(v is not None for v in (args.section_row, args.section_column, args.section_segment))
+    if bool(args.export_section) != line:
+        raise ValueError('Section line options require --export-section and vice versa')
+    if args.section_row is not None and not 1 <= args.section_row <= g.nrow:
+        raise ValueError(f'Section row outside 1..{g.nrow}')
+    if args.section_column is not None and not 1 <= args.section_column <= g.ncol:
+        raise ValueError(f'Section column outside 1..{g.ncol}')
+    if args.section_segment is not None and not all(math.isfinite(v) for v in args.section_segment):
+        raise ValueError('Section coordinates must be finite')
+    if args.ve is not None and not 0.1 <= args.ve <= 30.:
+        raise ValueError('--ve must be in range 0.1..30')
+    if args.contour_step is not None and (not math.isfinite(args.contour_step) or args.contour_step <= 0):
+        raise ValueError('--contour-step must be positive')
+    if not 0 < args.section_percentile <= 100:
+        raise ValueError('--section-percentile must be in (0, 100]')
+    if args.section_layers is not None:
+        if (min(args.section_layers) < 1 or max(args.section_layers) > g.nlay or
+                len(set(args.section_layers)) != len(args.section_layers)):
+            raise ValueError('--section-layers: unique layer numbers within grid required')
+        args.section_layers = tuple(k - 1 for k in args.section_layers)
+    if args.scale != 'layer' or args.section_scale not in (None, 'robust') or args.vmin is not None or args.vmax is not None:
+        raise ValueError('Concentration uses fixed per-layer map and robust section scales; manual/legacy drawdown scales unsupported')
+    from pathlib import Path
+    outputs = [Path(p).resolve() for p in (args.export_map, args.export_3d, args.export_section,
+               args.export_timeseries, args.export_timeseries_png) if p]
+    if len(set(outputs)) != len(outputs):
+        raise ValueError('Export output paths must be different')
+    inputs = {Path(p).resolve() for p in ds.metadata.source_files}
+    if inputs.intersection(outputs):
+        raise ValueError('An export would overwrite a model input or concentration file')
+
+
+def _export_spatial(args, ds):
+    from .cli import _batch_section
+    from .ui.offscreen_export import run as run_offscreen_export
+    render_args = copy(args)
+    render_args.mode = 'head'  # reused field pipeline, labels use ds.metadata.quantity
+    _validate_spatial(render_args, ds)
+    step = render_args.contour_step if render_args.contour_step is not None else 1.0
+    if render_args.export_map or render_args.export_3d:
+        code = run_offscreen_export(render_args, contour_step=step, dataset=ds)
+        if code:
+            return code
+    if render_args.export_section:
+        return _batch_section(render_args, step, dataset=ds)
+    return 0
+
+
+def _start_concentration_window(args, pump, base, mapping, component):
+    from .ui.main_window import MainWindow
+    if not 1 <= args.layer <= pump.grid.nlay:
+        raise ValueError(f'Layer {args.layer} outside 1..{pump.grid.nlay}')
+    flow = MainWindow(pump, base, mapping, initial_layer=args.layer - 1)
+    try:
+        flow.source_args = dict(pmwin=args.pmwin, modflow=args.modflow, baseline=args.baseline)
+        flow.baseline_path = args.baseline
+        flow.show()
+        window = flow.open_concentration(component.id, totim=args.totim)
+        if window is None:
+            raise ValueError(flow.statusBar().currentMessage() or 'Could not open concentration window')
+        return flow, window
+    except BaseException:
+        flow.close()
+        raise
+
+
+def _run_gui(args, pump, base, mapping, component):
+    from PySide6.QtWidgets import QApplication
+    import pyvista as pv
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    pv.OFF_SCREEN = (os.environ.get('QT_QPA_PLATFORM') == 'offscreen')
+    flow, window = _start_concentration_window(args, pump, base, mapping, component)
+    try:
+        if args.gui_smoke:
+            from .ui.gui_smoke import run as run_gui_smoke
+            return run_gui_smoke(app, window, args.gui_smoke, export_cancel=False)
+        return app.exec()
+    finally:
+        if not flow._closing:
+            flow.close()
 
 
 def run(args):
@@ -26,8 +121,10 @@ def run(args):
                     print(f'component {c.id}: {c.name} | units {c.units} | records {c.metadata.get("records")}')
             else:
                 print(RESULTS_NOT_FOUND)
-        if not (args.export_timeseries or args.export_timeseries_png):
-            return 0 if (inv.found or args.list_transport_components) else 3
+        spatial = _spatial_requested(args)
+        series_requested = bool(args.export_timeseries or args.export_timeseries_png)
+        if args.list_transport_components and not spatial and not series_requested:
+            return 0
         if not inv.found:
             print(f'pump-viewer: {RESULTS_NOT_FOUND}; no concentration file written', file=sys.stderr)
             return 3
@@ -37,11 +134,23 @@ def run(args):
             print(f'pump-viewer: component {args.component!r} not found; available: '
                   + ', '.join(c.id for c in inv.components), file=sys.stderr)
             return 2
-        if not args.cell:
+        if series_requested and not args.cell:
             raise ValueError('--data concentration --export-timeseries needs --cell L R C')
-        k, i, j = (v - 1 for v in args.cell)
+        if not spatial and not series_requested:
+            if args.gui_smoke and not args.gui_smoke_no_export:
+                raise ValueError('Concentration GUI smoke requires --gui-smoke-no-export; animation export is not supported')
+            return _run_gui(args, pump, base, mapping, comp)
+        if args.gui_smoke:
+            raise ValueError('Run GUI smoke separately from exports')
         ds = component_dataset(pump, comp)
         try:
+            if spatial:
+                code = _export_spatial(args, ds)
+                if code:
+                    return code
+            if not series_requested:
+                return 0
+            k, i, j = (v - 1 for v in args.cell)
             series = cell_time_series(ds, k, i, j, mode='concentration')
             if args.export_timeseries:
                 write_series_csv(args.export_timeseries, series)
@@ -58,7 +167,7 @@ def run(args):
                 print(f'wrote {args.export_timeseries_png}')
                 del app
         finally:
-            ds.heads.close()
+            ds.close()
         return 0
     finally:
         pump.close()

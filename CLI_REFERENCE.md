@@ -38,6 +38,11 @@ pump-viewer ... --export-animation dd.mp4 --animation-preview         # start/mi
 pump-viewer ... --export-animation dd.mp4 --animation-cancel-file stop.flag   # cancel by creating stop.flag
 # experimental results
 pump-viewer --pmwin PROJECT --list-transport-components
+# MF6 GWT: open linked concentration window at saved transport TOTIM
+pump-viewer --modflow PLUME/mfsim.nam --mode concentration --component solute --totim 100
+# MF6 GWT: PNG + JSON per view, same saved transport TOTIM
+pump-viewer --modflow PLUME/mfsim.nam --data concentration --component solute --totim 50 \
+            --export-map c-map.png --export-3d c-block.png --section-row 6 --export-section c-section.png
 pump-viewer --pmwin PROJECT --list-deformation-results
 ```
 
@@ -77,7 +82,7 @@ usage: pump-viewer [-h] [--version] [--pmwin PMWIN] [--modflow MODFLOW]
                    [--section-percentile SECTION_PERCENTILE]
                    [--section-layers SECTION_LAYERS [SECTION_LAYERS ...]]
                    [--section-stats] [--section-cell-grid] [--ve VE]
-                   [--layer LAYER] [--mode {head,drawdown}] [--totim TOTIM]
+                   [--layer LAYER] [--mode {head,drawdown,concentration}] [--totim TOTIM]
                    [--contour-step CONTOUR_STEP]
                    [--scale {layer,global,manual}] [--block-scale {map,full}]
                    [--block-scope {all,selected}] [--vmin VMIN] [--vmax VMAX]
@@ -175,7 +180,7 @@ options:
   --section-cell-grid   Draw vertical section cell boundaries
   --ve VE               Vertical exaggeration (0.1..30; default 20)
   --layer LAYER         MODFLOW layer number, 1-based (default: 1)
-  --mode {head,drawdown}
+  --mode {head,drawdown,concentration}
                         Data mode for the viewer or exports (default: head)
   --totim TOTIM         Exact saved TOTIM for the viewer or exports (default:
                         first saved frame)
@@ -213,14 +218,14 @@ observations and cell time series:
   --export-timeseries-png PNG
                         Time-series plot PNG (headless)
 
-MT3DMS transport (read-only):
+MT3DMS / MF6 GWT transport (read-only):
   --list-transport-components
-                        Inventory of MT3DMS files and UCN components
+                        Inventory of MT3DMS or MF6 GWT concentrations
   --data {head,drawdown,concentration,compaction,subsidence}
-                        Quantity for --export-timeseries (concentration =
-                        MT3DMS UCN; compaction / subsidence = MODFLOW
+                        Quantity for viewer and exports (concentration =
+                        MT3DMS or MF6 GWT; compaction / subsidence = MODFLOW
                         IBS/SUB/SWT output)
-  --component ID        MT3DMS component id (e.g. MT3D001)
+  --component ID        Transport component id (e.g. MT3D001 or solute)
 
 Compaction / subsidence (read-only, V1 stage 5):
   --list-deformation-results

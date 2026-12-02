@@ -35,15 +35,16 @@ def _section_line_from_args(args):
     return None
 
 
-def _batch_section(args, contour_step):
+def _batch_section(args, contour_step, *, dataset=None):
     """CPU-only QImage output; no MainWindow/VTK context for section-only batch."""
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     from .ui.model import open_scenario, open_modflow_scenario
     from .analysis.section import SectionService
     from .analysis.section_quality import scan_section_scale, scan_section_head_scale, scale_label, profile_statistics
     from .ui.drawdown_scale import scan_drawdown_ranges
-    pump, base, mapping = (open_scenario(args.pmwin, args.baseline) if args.pmwin
-                           else open_modflow_scenario(args.modflow, args.baseline))
+    pump, base, mapping = ((dataset, None, None) if dataset is not None else
+                           (open_scenario(args.pmwin, args.baseline) if args.pmwin
+                            else open_modflow_scenario(args.modflow, args.baseline)))
     try:
         index = _time_index(pump.heads.time_axis, args.totim)
         profile = SectionService().calculate(pump, _section_line_from_args(args), index, base, mapping)
@@ -83,17 +84,25 @@ def _batch_section(args, contour_step):
                 scope = 'no target active cells; global QC'
         time_unit = pump.heads.time_axis.unit.value
         canvas = SectionCanvas()
+        if getattr(pump.metadata, 'quantity', None) == 'concentration':
+            canvas.quantity_label = f'Concentration, {pump.metadata.quantity_units}'
+            policy = 'concentration'
+            if limits is None:
+                raise ValueError('No valid concentrations for section scale')
+            from pathlib import Path
+            Path(args.export_section).parent.mkdir(parents=True, exist_ok=True)
         canvas.scale_policy, canvas.scale_details = policy, details
         canvas.cell_grid = args.section_cell_grid
         canvas.set_data(profile, mode=args.mode, limits=limits, ve=args.ve if args.ve is not None else default_vertical_exaggeration(pump.grid), step=contour_step,
                         model_name=pump.metadata.name, time_unit='days' if time_unit=='days' else time_unit,
                         scale_scope=scope)
-        export_section(canvas,args.export_section,pump,base,mapping=mapping,percentile=args.section_percentile if policy in ('robust','head') else args.robust_pctl)
+        export_section(canvas,args.export_section,pump,base,mapping=mapping,percentile=args.section_percentile if policy in ('robust','head','concentration') else args.robust_pctl)
         return 0
     finally:
-        if base is not None:
-            base.close()
-        pump.close()
+        if dataset is None:
+            if base is not None:
+                base.close()
+            pump.close()
 
 
 def main(argv=None):
@@ -138,10 +147,10 @@ def main(argv=None):
     parser.add_argument('--section-cell-grid', action='store_true', help='Draw vertical section cell boundaries')
     parser.add_argument('--ve', type=float, default=None, help='Vertical exaggeration (0.1..30; default 20)')
     parser.add_argument('--layer', type=int, default=1, help='MODFLOW layer number, 1-based (default: 1)')
-    parser.add_argument('--mode', choices=['head', 'drawdown'], default='head', help='Data mode for the viewer or exports (default: head)')
+    parser.add_argument('--mode', choices=['head', 'drawdown', 'concentration'], default='head', help='Data mode for the viewer or exports (default: head)')
     parser.add_argument('--totim', type=float, help='Exact saved TOTIM for the viewer or exports (default: first saved frame)')
     parser.add_argument('--contour-step', type=float, default=None,
-                        help='Contour interval, model head units (default: 1 for head, 0.5 for drawdown)')
+                        help='Contour interval in field units (default: 1 for head/concentration, 0.5 for drawdown)')
     parser.add_argument('--scale', choices=['layer', 'global', 'manual'], default='layer',
                         help='Drawdown scale scope for exports (default: layer)')
     parser.add_argument('--block-scale', choices=['map', 'full'], default='map',
@@ -165,7 +174,7 @@ def main(argv=None):
     tr.add_argument('--list-transport-components', action='store_true',
                     help='Inventory of MT3DMS or MF6 GWT concentrations')
     tr.add_argument('--data', choices=['head', 'drawdown', 'concentration', 'compaction', 'subsidence'],
-                    help='Quantity for --export-timeseries (concentration = MT3DMS or MF6 GWT; '
+                    help='Quantity for viewer and exports (concentration = MT3DMS or MF6 GWT; '
                          'compaction / subsidence = MODFLOW IBS/SUB/SWT output)')
     tr.add_argument('--component', metavar='ID', help='Transport component id (e.g. MT3D001 or solute)')
     de = parser.add_argument_group('Compaction / subsidence (read-only, V1 stage 5)')
@@ -180,6 +189,18 @@ def main(argv=None):
                              'cancel one background export, close; report to JSON (exit 0 = all passed)')
     parser.add_argument('--gui-smoke-no-export', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.mode == 'concentration':
+        if args.data not in (None, 'concentration'):
+            parser.error('--mode concentration conflicts with --data')
+        args.data = 'concentration'
+    if args.data == 'concentration':
+        if args.mode == 'drawdown':
+            parser.error('Concentration is not drawdown')
+        args.mode = 'head'  # internal scalar-field renderer, not hydraulic head
+        if any((args.export_animation, args.animation_spec, args.list_deformation_results,
+                args.list_observations, args.export_observations, args.export_particles,
+                args.export_budget, args.export_budget_csv, args.section_stats)):
+            parser.error('Run concentration separately from animation, observations, particles, budget and section diagnostics')
     if args.export_animation or args.animation_spec:
         if bool(args.pmwin) == bool(args.modflow):
             parser.error('Animation export requires --pmwin or --modflow')
