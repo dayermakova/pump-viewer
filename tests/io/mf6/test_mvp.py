@@ -131,7 +131,8 @@ def test_adapter_uses_oc_and_maps_idomain(tmp_path, monkeypatch):
     model=obj(name='test',model_type='gwf6',packagelist=[dis,oc],model_ws=str(tmp_path),
               name_file=obj(filename='test.nam'),modelgrid=obj(xoffset=10.,yoffset=20.,angrot=15.),
               get_package=lambda n:{'DIS':dis,'OC':oc}.get(n))
-    sim=obj(model_names=['test'],get_model=lambda n:model,tdis=obj(filename='test.tdis',time_units=data('days'),perioddata=data([(2.,2,1.)])))
+    sim=obj(model_names=['test'],get_model=lambda n:model,tdis=obj(filename='test.tdis',time_units=data('days'),perioddata=data([(2.,2,1.)]),
+             ats_filerecord=object(),_ats_filerecord=data(None)))
     fake=obj(mf6=obj(MFSimulation=obj(load=lambda **kw:sim)))
     monkeypatch.setitem(sys.modules,'flopy',fake)
     with (tmp_path/'named-output.bin').open('wb') as f:
@@ -152,3 +153,43 @@ def test_adapter_uses_oc_and_maps_idomain(tmp_path, monkeypatch):
     finally: ds.close()
     dis.length_units=data('feet')
     with pytest.raises(MF6Error,match='METERS'): load_modflow_project(nam)
+
+
+@pytest.mark.parametrize('rows', [None, []])
+def test_ats_template_without_active_record(rows):
+    from pump_viewer.io.modflow.mf6_adapter import _reject_ats
+    class Tdis:
+        ats_filerecord = object()  # FloPy class-level ListTemplateGenerator
+        def __init__(self):
+            self._ats_filerecord = types.SimpleNamespace(get_data=lambda: rows)
+    _reject_ats(Tdis())
+
+
+def test_ats_active_record_is_rejected():
+    from pump_viewer.io.modflow.mf6_adapter import _reject_ats, MF6Error
+    tdis = types.SimpleNamespace(ats_filerecord=object(),
+                                 _ats_filerecord=types.SimpleNamespace(get_data=lambda: [('test.ats',)]))
+    with pytest.raises(MF6Error, match='Adaptive time stepping'):
+        _reject_ats(tdis)
+
+
+def test_unknown_filerecord_api_fails_closed():
+    from pump_viewer.io.modflow.mf6_adapter import _reject_ats, MF6Error
+    with pytest.raises(MF6Error, match='FloPy data field unavailable'):
+        _reject_ats(types.SimpleNamespace(ats_filerecord=object()))
+
+
+@pytest.mark.parametrize('active', [False, True])
+def test_real_flopy_tdis_filerecord(tmp_path, active):
+    """Exercise the real 3.12 generated class without requiring mf6 executable."""
+    flopy = pytest.importorskip('flopy', minversion='3.12.0')
+    from pump_viewer.io.modflow.mf6_adapter import _reject_ats, MF6Error
+    sim = flopy.mf6.MFSimulation(sim_name='atscheck', sim_ws=str(tmp_path))
+    kwargs = {'ats_perioddata': [(0, 1., 0.1, 1., 2., 2.)]} if active else {}
+    tdis = flopy.mf6.ModflowTdis(sim, time_units='DAYS', nper=1,
+                                 perioddata=[(1., 1, 1.)], **kwargs)
+    if active:
+        with pytest.raises(MF6Error, match='Adaptive time stepping'):
+            _reject_ats(tdis)
+    else:
+        _reject_ats(tdis)

@@ -48,8 +48,29 @@ class MF6HeadSource(ModflowBinaryHeadSource):
             raise MF6Error('Duplicate saved HDS step')
 
 
+def _mfdata(package, name):
+    """Resolve an instance MFData field, not a class-level template generator.
+
+    FloPy 3.12 stores child-package file records (e.g. ATS) under a
+    private instance name, while leaving the public template on the class.
+    Fail closed on an unfamiliar API rather than silently ignoring a package.
+    """
+    for attr in (name, '_' + name):
+        field = getattr(package, attr, None)
+        getter = getattr(field, 'get_data', None)
+        if callable(getter):
+            return getter()
+    raise MF6Error(f'FloPy data field unavailable: {type(package).__name__}.{name}')
+
+
+def _reject_ats(tdis):
+    rows = _mfdata(tdis, 'ats_filerecord')
+    if rows is not None and len(rows):
+        raise MF6Error('Adaptive time stepping (ATS) unsupported')
+
+
 def _output(oc, name, directory, required):
-    rows = getattr(oc, name).get_data()
+    rows = _mfdata(oc, name)
     if rows is None or not len(rows):
         if required:
             raise MF6Error(f'OC: missing {name}')
@@ -91,19 +112,18 @@ class MF6Adapter:
             if unsupported:
                 raise MF6Error('Unsupported MF6 packages: ' + ', '.join(unsupported))
             tdis = sim.tdis
-            if getattr(tdis, 'ats_filerecord', None) is not None and tdis.ats_filerecord.get_data() is not None:
-                raise MF6Error('Adaptive time stepping (ATS) unsupported')
-            length = str(dis.length_units.get_data()).lower()
+            _reject_ats(tdis)
+            length = str(_mfdata(dis, 'length_units')).lower()
             if length not in ('meters', 'metres'):
                 raise MF6Error('MVP requires DIS LENGTH_UNITS METERS (viewer labels are metric)')
-            unit_name = str(tdis.time_units.get_data()).lower()
+            unit_name = str(_mfdata(tdis, 'time_units')).lower()
             try:
                 unit = TimeUnit(unit_name)
             except ValueError as exc:
                 raise MF6Error(f'Unsupported TDIS TIME_UNITS: {unit_name}') from exc
-            periods = tuple((float(r[0]), int(r[1]), float(r[2])) for r in tdis.perioddata.get_data())
+            periods = tuple((float(r[0]), int(r[1]), float(r[2])) for r in _mfdata(tdis, 'perioddata'))
             times, _ = period_times(periods)
-            grid = StructuredGrid(int(dis.nlay.get_data()), int(dis.nrow.get_data()), int(dis.ncol.get_data()),
+            grid = StructuredGrid(int(_mfdata(dis, 'nlay')), int(_mfdata(dis, 'nrow')), int(_mfdata(dis, 'ncol')),
                                   dis.delr.array, dis.delc.array, dis.top.array, dis.botm.array)
             grid.validate()
             raw = dis.idomain.array
