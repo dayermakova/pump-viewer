@@ -106,3 +106,7 @@ Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentrati
 ### Zone Budget (MVP-08, local candidate)
 
 Saved CBC rates by user-defined zones, directed inter-zone transfers, component and total IN/OUT tables, PNG/CSV/JSON exports. Supports MF6 DIS with its matching binary grid and basic classic CBC terms. See [MVP-08 instructions](MF6_MVP_08.md).
+
+### MODPATH 7 particle tracks (local MVP-10)
+
+Read ASCII MODPATH 7 outputs; inspect trajectories in 2D and interactive 3D, select groups and endpoint cells, and export sampled travel-time markers. See [MVP-10](MF6_MVP_10.md) for limitations and verification.

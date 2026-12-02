@@ -3,19 +3,45 @@ from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
-from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,QComboBox,QSpinBox,QPushButton,QFileDialog,QScrollArea)
+from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,QComboBox,QSpinBox,QPushButton,QFileDialog,QScrollArea,QWidget,QSplitter,QSizePolicy)
 from PySide6.QtGui import QPixmap
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 from pump_viewer.io.modflow import disv as d
+
+
+class FitImage(QLabel):
+    """Keep the source pixmap; display it at the actual available canvas size."""
+    def __init__(self):
+        super().__init__(); self._original=QPixmap()
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(120,100)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored)
+    def set_image(self,pix):
+        self._original=pix; self._fit()
+    def clear(self):
+        self._original=QPixmap(); super().clear()
+    def _fit(self):
+        if not self._original.isNull():
+            super().setPixmap(self._original.scaled(self.contentsRect().size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+    def resizeEvent(self,event):
+        super().resizeEvent(event); self._fit()
 
 
 class DisvDialog(QDialog):
     def __init__(self,parent=None,*,args=None,project=''):
-        super().__init__(parent); self.setWindowTitle('MODFLOW 6 DISV — polygon viewer'); self.resize(1100,900)
+        super().__init__(parent); self.setWindowTitle('MODFLOW 6 DISV — polygon viewer'); self.resize(1050,680)
+        screen=self.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            area=screen.availableGeometry(); self.resize(min(1050,max(320,area.width()-40)),min(680,max(280,area.height()-70)))
         a=args or SimpleNamespace(modflow=project); self.grb=getattr(a,'grb',None); self._plot=None
-        layout=QVBoxLayout(self)
+        outer=QVBoxLayout(self)
+        self.splitter=QSplitter(Qt.Orientation.Horizontal); outer.addWidget(self.splitter,1)
+        controls=QWidget(); layout=QVBoxLayout(controls)
+        scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(controls)
+        scroll.setMinimumWidth(210); self.splitter.addWidget(scroll)
         def entry(label,key,default='',browse=False):
-            row=QHBoxLayout(); row.addWidget(QLabel(label)); edit=QLineEdit(str(getattr(a,key,None) if getattr(a,key,None) is not None else default)); row.addWidget(edit)
+            layout.addWidget(QLabel(label)); row=QHBoxLayout(); edit=QLineEdit(str(getattr(a,key,None) if getattr(a,key,None) is not None else default)); row.addWidget(edit)
             if browse:
                 b=QPushButton('Browse…'); row.addWidget(b)
                 def choose():
@@ -34,7 +60,10 @@ class DisvDialog(QDialog):
         if getattr(a,'observations',None): self.view.setCurrentText('Calibration map')
         refresh=QPushButton('Refresh / open selected view'); refresh.clicked.connect(self.refresh); layout.addWidget(refresh)
         self.summary=QLabel(); self.summary.setWordWrap(True); layout.addWidget(self.summary)
-        self.image=QLabel(); self.image.setAlignment(Qt.AlignmentFlag.AlignCenter); scroll=QScrollArea(); scroll.setWidget(self.image); scroll.setWidgetResizable(True); layout.addWidget(scroll,1)
+        layout.addStretch(1)
+        self.image=FitImage(); self.splitter.addWidget(self.image)
+        self.splitter.setStretchFactor(0,0); self.splitter.setStretchFactor(1,1)
+        self.splitter.setSizes([320,730]); self.splitter.setChildrenCollapsible(False)
     def refresh(self):
         self.image.clear(); self.summary.clear()
         try:
@@ -82,4 +111,4 @@ class DisvDialog(QDialog):
                 buf=BytesIO(); d.png(fig,buf); self._image(buf.getvalue())
         except Exception as e: self.summary.setText(f'DISV error: {e}')
     def _image(self,data):
-        pix=QPixmap(); pix.loadFromData(data,'PNG'); self.image.setPixmap(pix)
+        pix=QPixmap(); pix.loadFromData(data,'PNG'); self.image.set_image(pix)

@@ -103,3 +103,7 @@ known saved times, optionally one matching GWT. Head/UCN indexed by native
 time (or its sole frame). World/model XY includes origin and rotation; no CRS
 reprojection. Zone NPY shape (NLAY,NCPL), CSV layer,cell2d,zone; measured CSV
 id,layer,cell2d,totim,observed. See [MF6_MVP_09.md](MF6_MVP_09.md).
+
+### MODPATH 7 (MVP-10)
+
+ASCII pathline, endpoint and timeseries outputs; optional MF6 DIS/DISV grid overlays, particle group/status filtering, travel-time markers and sampled contributing cells. See [MF6_MVP_10.md](MF6_MVP_10.md). Not continuous capture-zone delineation; no bundled solver.

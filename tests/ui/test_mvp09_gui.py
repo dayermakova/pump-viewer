@@ -21,3 +21,15 @@ def test_disv_dialog(qtbot,monkeypatch):
     assert not dialog.image.pixmap().isNull() and 'mean' in dialog.summary.text()
     dialog.xy.setText('1 .3'); dialog.refresh(); assert 'Cell2D 1' in dialog.summary.text()
     dialog.project.setText('bad'); dialog.refresh(); assert dialog.image.pixmap().isNull() and 'bad project' in dialog.summary.text()
+
+
+def test_disv_canvas_fits_laptop(qtbot):
+    from PySide6.QtGui import QPixmap
+    from PySide6.QtCore import Qt
+    dialog=ui.DisvDialog(project=''); qtbot.addWidget(dialog)
+    dialog.resize(1000,650); dialog.show(); qtbot.wait(30)
+    pix=QPixmap(1800,1200); pix.fill(Qt.GlobalColor.white); dialog.image.set_image(pix); qtbot.wait(30)
+    assert dialog.height()<=700
+    assert dialog.image.width()>=dialog.width()*.5 and dialog.image.height()>=dialog.height()*.75
+    shown=dialog.image.pixmap(); assert not shown.isNull(); assert shown.width()<=dialog.image.contentsRect().width() and shown.height()<=dialog.image.contentsRect().height()
+    dialog.resize(800,520); qtbot.wait(30); assert dialog.image.pixmap().height()<=dialog.image.height()

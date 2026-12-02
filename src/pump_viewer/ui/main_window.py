@@ -191,6 +191,9 @@ class MainWindow(QMainWindow):
         zone_action = QAction("Zone Budget", self)
         zone_action.triggered.connect(self._open_zonebudget)
         toolbar.addAction(zone_action)
+        mp_action = QAction("MODPATH 7", self)
+        mp_action.triggered.connect(self._open_modpath)
+        toolbar.addAction(mp_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
@@ -591,6 +594,13 @@ class MainWindow(QMainWindow):
                 plot.disable_picking()
             except (AttributeError, RuntimeError):
                 pass
+
+    def _open_modpath(self):
+        from .modpath_dialog import ModpathDialog
+        source = self.source_args or {}
+        dialog = ModpathDialog(self, project=source.get("modflow") or "")
+        dialog.exec()
+        dialog.deleteLater()
 
     def _open_zonebudget(self):
         from .zonebudget_dialog import ZoneBudgetDialog

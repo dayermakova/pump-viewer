@@ -24,3 +24,9 @@
 ## 0.9.0 beta
 
 Initial public MIT source release; PMWIN and supported MODFLOW-2005/NWT result visualization. See [historical release notes](RELEASE_NOTES_0.9.0-beta.md).
+
+### Local MVP-10 (0.10.0 beta)
+
+- MODPATH 7 ASCII pathline / endpoint / timeseries viewer and sampled travel-time analysis.
+- Optional DIS/DISV plan-grid overlays and export.
+- DISV viewer: scrollable controls and resizable map canvas for laptop screens.
