@@ -77,7 +77,7 @@ soil-deformation solver and does not compute concentrations or settlements itsel
 ### MODFLOW 6 (0.10.0 beta, verified on two small solver models)
 
 Single GWF structured DIS, explicit metres, known TDIS units; saved HEAD and
-whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, other coupled
+whole-model CBC terms via `--modflow mfsim.nam`. No DISU, ATS, other coupled
 models, advanced packages or MF6 particle tracking. Separate saved-rate zone budgets are provided by MVP-08; see below.
 See [MF6_MVP_01.md](MF6_MVP_01.md) for the acceptance procedure and limitations.
 
@@ -92,3 +92,14 @@ Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentrati
 ### Zone Budget (MVP-08, local candidate)
 
 Structured MF6 GWF DIS with matching GRB + CBC; classic PMWIN/MF2005 CBC with basic supported terms and directional faces. Requires readable heads and model grid. Zone IDs from integer NPY, complete indexed CSV or supported text arrays. Rates at saved CBC TOTIM only; no cumulative volumes or solute mass balance. See [MF6_MVP_08.md](MF6_MVP_08.md).
+
+### DISV (MVP-09 local candidate)
+
+Separate native polygon path, `pump-viewer disv`, and explicit `--disv` mode
+for compare/calibrate/zonebudget. Requires calculated single GWF DISV, matching
+GRB, metric geometry, convex nondegenerate cells (collinear edge vertices allowed),
+known saved times, optionally one matching GWT. Head/UCN indexed by native
+(layer,cell2d). Drawdown reference is a matching DISV model at an explicit saved
+time (or its sole frame). World/model XY includes origin and rotation; no CRS
+reprojection. Zone NPY shape (NLAY,NCPL), CSV layer,cell2d,zone; measured CSV
+id,layer,cell2d,totim,observed. See [MF6_MVP_09.md](MF6_MVP_09.md).

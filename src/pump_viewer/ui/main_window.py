@@ -179,6 +179,9 @@ class MainWindow(QMainWindow):
         mf6_action = QAction('Open MODFLOW 6', self)
         mf6_action.triggered.connect(self._open_mf6_project)
         toolbar.addAction(mf6_action)
+        disv_action = QAction("Open MF6 DISV", self)
+        disv_action.triggered.connect(self._open_disv)
+        toolbar.addAction(disv_action)
         compare_action = QAction("Compare MF6 scenarios", self)
         compare_action.triggered.connect(self._open_comparison)
         toolbar.addAction(compare_action)
@@ -1895,6 +1898,14 @@ class MainWindow(QMainWindow):
             raise RuntimeError('No displayed saved section frame')
         return export_section(canvas,path,self.pump,self.baseline,size=size,mapping=self.mapping,
                               percentile=self.section_percentile if canvas.scale_policy == 'robust' else self.state.drawdown_percentile)
+
+    def _open_disv(self):
+        from .disv_dialog import DisvDialog
+        nam, _ = QFileDialog.getOpenFileName(self, "Open DISV simulation", "", "MF6 simulation (mfsim.nam)")
+        if nam:
+            dialog = DisvDialog(self, project=nam)
+            dialog.refresh()
+            dialog.exec()
 
     def _open_mf6_project(self):
         from .model import open_modflow_scenario

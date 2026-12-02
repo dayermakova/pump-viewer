@@ -24,7 +24,9 @@ launch. Do not describe this build as notarized.
 
 ## MODFLOW 6 (new in 0.10.0 beta)
 
-Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, other coupled models/advanced GWF packages and MF6 particles are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08 candidate). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISU, ATS, other coupled models/advanced GWF packages and MF6 particles are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+
+**DISV (MVP-09 local candidate):** use Open MF6 DISV or `pump-viewer disv --modflow MODEL/mfsim.nam --gui`. Native convex polygons, GRB validation, saved heads/drawdown/GWT, line sections, point probe, scenario comparison, calibration and zonal rates. See [MF6_MVP_09.md](MF6_MVP_09.md). The structured viewer is unchanged.
 
 ## Main capabilities
 

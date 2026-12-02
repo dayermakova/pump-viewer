@@ -2,7 +2,10 @@
 
 ## 0.10.0 beta — local candidate
 
-- MVP-08 candidate: saved-rate zone budgets for structured MF6 and basic classic CBC, directed transfers, table/chart GUI, CSV/PNG/JSON exports, analytic benchmark. Real solver and Qt acceptance pending.
+- MVP-09 candidate: native DISV polygon engine, matching GRB, map/section/3D wedges, saved GWF/GWT, point probe, scenario comparison, calibration and Zone Budget. Analytic and local-refinement demos; real solver and GUI acceptance pending.
+- MVP-08 accepted (reported): 583 passed / 23 skipped; zonal transfer 1 m³/day, closed zones, PMWIN fixture and Mac GUI passed.
+
+- MVP-08 candidate: saved-rate zone budgets for structured MF6 and basic classic CBC, directed transfers, table/chart GUI, CSV/PNG/JSON exports, analytic benchmark. Subsequently accepted on the target stack.
 - MVP-07 accepted (reported): measured vs calculated head calibration, 565 passed / 23 skipped, synthetic RMSE 0.223607 m.
 - MVP-06 accepted (reported): two full runs 553 passed / 23 skipped and Mac comparison GUI.
 

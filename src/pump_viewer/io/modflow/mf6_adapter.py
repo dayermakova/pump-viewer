@@ -107,7 +107,7 @@ class MF6Adapter:
             model, transport = select_models(sim)
             dis = model.get_package('DIS')
             if dis is None or dis.package_type.lower() != 'dis':
-                raise MF6Error('Only structured DIS is supported; DISV/DISU unsupported')
+                raise MF6Error('Structured adapter requires DIS; use pump-viewer disv or Open MF6 DISV for DISV; DISU unsupported')
             # Reject advanced package semantics rather than reporting a misleading budget.
             allowed = {'dis', 'ic', 'npf', 'sto', 'oc', 'chd', 'wel', 'drn', 'ghb', 'riv', 'rch', 'rcha', 'evt', 'evta', 'obs', 'hfb', 'nam'}
             unsupported = sorted({p.package_type.lower() for p in model.packagelist} - allowed)

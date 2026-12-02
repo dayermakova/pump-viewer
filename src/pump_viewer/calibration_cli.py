@@ -6,10 +6,19 @@ import sys
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog='pump-viewer calibrate')
+    p.add_argument('--disv',action='store_true',help='Use native DISV layer,cell2d observations')
     g=p.add_mutually_exclusive_group(required=True); g.add_argument('--modflow'); g.add_argument('--pmwin')
     p.add_argument('--observations',required=True); p.add_argument('--obs-output'); p.add_argument('--totim',type=float); p.add_argument('--layer',type=int,default=1); p.add_argument('--site')
     g=p.add_mutually_exclusive_group(required=True); g.add_argument('--export'); g.add_argument('--gui',action='store_true')
     a=p.parse_args(argv)
+    if a.disv:
+        if a.pmwin: p.error('--disv requires --modflow')
+        from .disv_cli import main as disv_main
+        cmd=['--modflow',a.modflow,'--observations',a.observations,'--layer',str(a.layer)]
+        for flag,value in [('--obs-output',a.obs_output),('--totim',a.totim),('--site',a.site),('--export',a.export)]:
+            if value is not None: cmd += [flag,str(value)]
+        if a.gui: cmd.append('--gui')
+        return disv_main(cmd)
     try:
         if a.gui:
             from PySide6.QtWidgets import QApplication
