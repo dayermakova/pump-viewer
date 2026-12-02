@@ -730,7 +730,7 @@ class MainWindow(QMainWindow):
             if hasattr(self, 'layers_panel'):
                 self.layers_panel.build()
         for k in range(self.pump.grid.nlay):
-            surface = block_layer(self.pump, k, self.state.ve, self.state.cutaway_enabled)
+            surface = block_layer(self.pump, k, self.state.ve, self.state.cutaway_enabled, max_cells=max(1,100000//nlay))
             if not surface.n_cells:
                 continue
             actor = self.block_plot.add_mesh(
@@ -741,6 +741,8 @@ class MainWindow(QMainWindow):
             self.block_actors.append(actor)
             self.block_layers.append(k)
             # Static geological seams, not a wireframe of every MODFLOW cell.
+            if int(surface.field_data["pv_source_cells"][0]) > surface.n_cells:
+                continue  # sampled cells have artificial seams; do not draw them
             edges = surface.extract_surface().extract_feature_edges(
                 feature_angle=45, boundary_edges=True, non_manifold_edges=False,
                 manifold_edges=False, feature_edges=True)
@@ -990,6 +992,8 @@ class MainWindow(QMainWindow):
         clipped = getattr(self, '_block_clipped', 0)
         if clipped:
             block_detail += f' | colour scale clipped: {clipped} cells outside the map range'
+        if any('pv_source_cells' in m.field_data and int(m.field_data['pv_source_cells'][0])>m.n_cells for m in self.block_meshes):
+            block_detail += ' | LOD: sampled original cells (display only)'
         self.block_title.setText(block_banner)
         self.block_subtitle.setText(block_detail)
 
@@ -1924,7 +1928,10 @@ class MainWindow(QMainWindow):
             return
         baseline, _ = QFileDialog.getOpenFileName(self, 'Optional reference heads (Cancel for none)', str(Path(nam).parent), 'Head data (*.npz *.hds *.bin *.dat)')
         try:
-            pump, base, mapping = open_modflow_scenario(nam, baseline or None)
+            from .background import load_scenario
+            result=load_scenario(self, lambda: open_modflow_scenario(nam, baseline or None))
+            if result is None: return
+            pump, base, mapping = result
             window = self if self.pump is None else MainWindow(pump, base, mapping)
             if window is self:
                 self.set_dataset(pump, base, mapping)
@@ -3005,6 +3012,10 @@ class MainWindow(QMainWindow):
             self.animation_panel.shutdown_export()
         self.timer.stop()
         self.particle_panel._closed = True
+        for attr in ('_head_task','_scale_task','_section_head_scale_task','_section_scale_task'):
+            task=getattr(self,attr,None)
+            if task is not None and getattr(task,'cancel',None) is not None: task.cancel.set()
+        if self._series_pending is not None: self._series_pending[0].cancel.set()
         self.coordinator.shutdown()
         # Workers are joined; discard stale queued callbacks before closing data.
         for attr in ('_head_task', '_scale_task', '_section_head_scale_task', '_section_scale_task', '_series_pending'):

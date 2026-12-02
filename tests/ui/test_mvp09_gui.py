@@ -16,11 +16,12 @@ def test_disv_dialog(qtbot,monkeypatch):
             point=SimpleNamespace(totim=1.)
             return SimpleNamespace(time_axis=SimpleNamespace(by_index=lambda i:point,points=[point]))
         def values(self,*args): return np.ma.array([[3.]])
+        def values_layer(self,*args): return np.ma.array([3.])
     monkeypatch.setattr(ui.d,'Project',Project)
-    dialog=ui.DisvDialog(project='ok'); qtbot.addWidget(dialog); dialog.refresh()
+    dialog=ui.DisvDialog(project='ok'); qtbot.addWidget(dialog); dialog.refresh(); qtbot.waitUntil(lambda: dialog._job is None, timeout=10000)
     assert not dialog.image.pixmap().isNull() and 'mean' in dialog.summary.text()
-    dialog.xy.setText('1 .3'); dialog.refresh(); assert 'Cell2D 1' in dialog.summary.text()
-    dialog.project.setText('bad'); dialog.refresh(); assert dialog.image.pixmap().isNull() and 'bad project' in dialog.summary.text()
+    dialog.xy.setText('1 .3'); dialog.refresh(); qtbot.waitUntil(lambda: dialog._job is None, timeout=10000); assert 'Cell2D 1' in dialog.summary.text()
+    dialog.project.setText('bad'); dialog.refresh(); qtbot.waitUntil(lambda: dialog._job is None, timeout=10000); assert dialog.image.pixmap().isNull() and 'bad project' in dialog.summary.text()
 
 
 def test_disv_canvas_fits_laptop(qtbot):

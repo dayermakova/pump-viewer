@@ -30,3 +30,9 @@ Initial public MIT source release; PMWIN and supported MODFLOW-2005/NWT result v
 - MODPATH 7 ASCII pathline / endpoint / timeseries viewer and sampled travel-time analysis.
 - Optional DIS/DISV plan-grid overlays and export.
 - DISV viewer: scrollable controls and resizable map canvas for laptop screens.
+
+### MVP-11 (local development)
+
+- Indexed memory-mapped HDS/UCN and dense CBC layer reads; bounded numerical caches.
+- Cooperative background loading and cancellation, display-only 3D sampling, DISV spatial indexing.
+- Synthetic reader and spatial-index benchmarks; see MF6_MVP_11.md for scope and acceptance thresholds.

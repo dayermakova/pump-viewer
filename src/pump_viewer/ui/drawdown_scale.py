@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
+from pump_viewer.analysis.work import checkpoint
 from pump_viewer.analysis import DrawdownService
 
 
@@ -53,6 +54,7 @@ def scan_drawdown_ranges(pumping, baseline, mapping, *, percentile: float = 100.
         layer_highs = np.full(nlay, -np.inf, dtype=float)
         total = 0
         for index in range(len(pumping.heads.time_axis)):
+            checkpoint()
             frame = service.calculate(pumping, baseline, mapping, index)
             data = np.ma.getdata(frame)
             mask = ~np.ma.getmaskarray(frame)
@@ -79,6 +81,7 @@ def scan_drawdown_ranges(pumping, baseline, mapping, *, percentile: float = 100.
     exact_highs = np.full(nlay, -np.inf, dtype=np.float64)
     total = 0
     for index in range(len(pumping.heads.time_axis)):
+        checkpoint()
         frame = service.calculate(pumping, baseline, mapping, index)
         data = np.ma.getdata(frame)
         mask = ~np.ma.getmaskarray(frame)

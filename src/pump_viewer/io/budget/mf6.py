@@ -3,6 +3,8 @@ from pathlib import Path
 import math
 from threading import RLock
 import numpy as np
+from pump_viewer.analysis.work import checkpoint
+from pump_viewer.io.mapped import mapped_array
 from .reader import BudgetFormatError, BudgetTerm
 
 # Basic GWF sources/sinks; no coupled/advanced package or exchange accounting.
@@ -65,6 +67,51 @@ class MF6BudgetSource:
     def get_terms(self, index):
         return tuple(n for n in self._entries[self._key(index)] if n in TERMS)
 
+    def _dense(self,i):
+        """Only use direct access for explicit dense IMETH=0/1 grid records."""
+        row=self._file.recordarray[i]; names=row.dtype.names or ()
+        if not {'imeth','nlay','nrow','ncol'}<=set(names) or not hasattr(self._file,'iposarray'):
+            return None
+        if int(row['imeth']) not in (0,1): return None
+        shape=(abs(int(row['nlay'])),int(row['nrow']),int(row['ncol']))
+        target=self.shape if len(self.shape)==3 else (self.shape[0],1,self.shape[1])
+        if shape!=target: return None
+        # FloPy uses native-endian float64 for the explicitly double CBC.
+        return int(self._file.iposarray[i]),shape,np.dtype('=f8')
+
+    def read_layer(self,index,name,layer):
+        """Net rate for one layer (not a gross IN/OUT reduction).
+        Dense records read only that layer; sparse records use FloPy's indexed
+        decoder and filter node IDs before summing. Never treats JA as cells.
+        """
+        if name not in TERMS: raise BudgetFormatError('Not a cell water-budget term')
+        if type(layer) is not int or not 0<=layer<self.shape[0]: raise IndexError(layer)
+        plane=self.shape[1:]; n=math.prod(plane); result=np.zeros(n,dtype=float)
+        with self._lock:
+            if self._file is None: raise BudgetFormatError('MF6 CBC source is closed')
+            for i in self._entries[self._key(index)][name]:
+                dense=self._dense(i)
+                if dense is not None:
+                    offset,_,dtype=dense
+                    with self.path.open('rb') as f:
+                        a=mapped_array(f,offset+layer*n*dtype.itemsize,dtype,(n,))
+                    if not np.isfinite(a).all(): raise BudgetFormatError('Nonfinite CBC flow')
+                    result+=a; continue
+                records=self._file.get_data(idx=i)
+                if not records: raise BudgetFormatError('Missing CBC record')
+                for data in records:
+                    a=np.asarray(data)
+                    if a.dtype.names is not None:
+                        if not {'node','q'}<=set(a.dtype.names): raise BudgetFormatError('CBC record lacks node/q')
+                        nodes=a['node'].astype(np.int64)-1; q=a['q']
+                        if np.any((nodes<0)|(nodes>=math.prod(self.shape))) or not np.isfinite(q).all(): raise BudgetFormatError('Invalid CBC node or rate')
+                        keep=(nodes>=layer*n)&(nodes<(layer+1)*n)
+                        np.add.at(result,nodes[keep]-layer*n,q[keep])
+                    elif a.size==math.prod(self.shape) and np.isfinite(a).all():
+                        result+=a.reshape(self.shape[0],n)[layer]
+                    else: raise BudgetFormatError('Unsupported CBC array shape')
+        return result.reshape(plane)
+
     def gross_term(self, index, name, mask):
         if not np.all(mask):
             raise BudgetFormatError('MF6 layer/zone budget not supported in MVP')
@@ -74,6 +121,15 @@ class MF6BudgetSource:
                 raise BudgetFormatError('MF6 CBC source is closed')
             for i in self._entries[self._key(index)][name]:
                 # Indexed record read; do not aggregate nodes before splitting signs.
+                dense=self._dense(i)
+                if dense is not None:
+                    offset,shape,dtype=dense; n=math.prod(shape)
+                    with self.path.open("rb") as f:
+                        for start in range(0,n,262144):
+                            checkpoint()
+                            a=mapped_array(f,offset+start*dtype.itemsize,dtype,(min(262144,n-start),))
+                            parts.append(split_flows(name,a))
+                    continue
                 records = self._file.get_data(idx=i)
                 if not records:
                     raise BudgetFormatError(f'{name}: missing CBC record {i}')

@@ -107,6 +107,9 @@ def _batch_section(args, contour_step, *, dataset=None):
 
 def main(argv=None):
     actual = list(sys.argv[1:] if argv is None else argv)
+    if actual and actual[0] == "benchmark":
+        from .benchmark_cli import main as benchmark_main
+        return benchmark_main(actual[1:])
     if actual and actual[0] == "modpath":
         from .modpath_cli import main as modpath_main
         return modpath_main(actual[1:])
@@ -122,7 +125,7 @@ def main(argv=None):
     if actual and actual[0] == "compare":
         from .comparison_cli import main as compare_main
         return compare_main(actual[1:])
-    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget, disv, modpath (each supports --help).")
+    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget, disv, modpath, benchmark (each supports --help).")
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
     parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')
@@ -381,8 +384,13 @@ def main(argv=None):
     window = None
     try:
         if selected:
-            pump, base, mapping = (open_scenario(args.pmwin, args.baseline) if args.pmwin
-                                   else open_modflow_scenario(args.modflow, args.baseline))
+            if args.pmwin:
+                pump, base, mapping = open_scenario(args.pmwin, args.baseline)
+            else:
+                from .ui.background import load_scenario
+                result=load_scenario(None,lambda: open_modflow_scenario(args.modflow,args.baseline))
+                if result is None: return 0
+                pump,base,mapping=result
             if args.layer > pump.grid.nlay:
                 raise ValueError(f'Layer {args.layer} outside 1..{pump.grid.nlay}')
             index = _time_index(pump.heads.time_axis, args.totim)

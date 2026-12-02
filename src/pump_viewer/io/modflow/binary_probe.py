@@ -11,6 +11,7 @@ from pathlib import Path
 import math
 import os
 import struct
+from pump_viewer.analysis.work import checkpoint
 
 
 class BinaryHeadError(ValueError):
@@ -130,6 +131,7 @@ class BinaryHeadProbe:
                 raise BinaryHeadError(f'{context} marker at offset {position}: {actual} != {expected}')
 
         while offset < size:
+            if len(records)%128==0: checkpoint()
             start = offset
             if fmt.markers != 'none':
                 if offset + 4 > size:

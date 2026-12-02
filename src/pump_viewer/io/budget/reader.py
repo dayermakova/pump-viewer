@@ -6,6 +6,7 @@ import math
 import re
 import struct
 import numpy as np
+from pump_viewer.io.mapped import mapped_array
 
 
 class BudgetFormatError(ValueError):
@@ -299,6 +300,26 @@ class CellByCellBudgetSource:
         if not np.isfinite(a).all():
             raise BudgetFormatError(f'CBC: non-finite flow {r.name}')
         return a
+
+    def read_layer(self,index,name,layer):
+        """Net flow for one classic CBC layer. Dense records are mapped directly.
+        List/layer-selector formats retain the existing decoder and validation.
+        """
+        if type(layer) is not int or not 0<=layer<self.shape[0]: raise IndexError(layer)
+        records=[r for r in self._by_key[self._key(index)] if r.name==_name(name)]
+        if not records: raise KeyError(name)
+        out=None; n=math.prod(self.shape[1:]); dtype=self.dtype
+        for r in records:
+            if r.imeth in (0,1):
+                with self.path.open('rb') as f:
+                    a=mapped_array(f,r.offset+layer*n*dtype.itemsize,dtype,self.shape[1:])
+                self.arrays_read+=1
+            else:
+                a=self.read_record(r)[layer].copy()
+            if not np.isfinite(a).all(): raise BudgetFormatError('CBC: non-finite flow')
+            if out is None: out=a.astype(np.float64) if len(records)>1 else a
+            else: out+=a
+        return out
 
     def read_term(self,index,name):
         matches=[r for r in self._by_key[self._key(index)] if r.name==_name(name)]

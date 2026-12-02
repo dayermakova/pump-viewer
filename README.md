@@ -110,3 +110,7 @@ Saved CBC rates by user-defined zones, directed inter-zone transfers, component 
 ### MODPATH 7 particle tracks (local MVP-10)
 
 Read ASCII MODPATH 7 outputs; inspect trajectories in 2D and interactive 3D, select groups and endpoint cells, and export sampled travel-time markers. See [MVP-10](MF6_MVP_10.md) for limitations and verification.
+
+### Large-model development (MVP-11)
+
+Indexed layer reads, bounded result caches, background DISV view preparation, display-only 3D LOD and synthetic benchmarks are documented in [MF6_MVP_11.md](MF6_MVP_11.md).

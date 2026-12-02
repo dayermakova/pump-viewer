@@ -1,6 +1,7 @@
 """Static meshes with persistent MODFLOW source_cell_id (x fastest, south-to-north)."""
 from __future__ import annotations
 import numpy as np
+from pump_viewer.analysis.lod import sample_ids
 import pyvista as pv
 from vtk.util.numpy_support import vtk_to_numpy
 
@@ -35,7 +36,7 @@ def map_grid(dataset):
     return mesh
 
 
-def block_layer(dataset, k, ve=1., cutaway=True):
+def block_layer(dataset, k, ve=1., cutaway=True, max_cells=None):
     """One volumetric hexahedral layer, with inactive cells and optional NE quarter removed."""
     g = dataset.grid
     transform = dataset.transform
@@ -59,18 +60,33 @@ def block_layer(dataset, k, ve=1., cutaway=True):
     # transpose row-major corner grid (south-to-north, west-to-east) to x,y.
     for surf in (bottom, top):
         x.append(xxw); y.append(yyw); z.append(low + (surf.T-low)*ve)
-    mesh = pv.StructuredGrid(np.stack(x,axis=2), np.stack(y,axis=2), np.stack(z,axis=2))
     ids = (k*g.nrow*g.ncol + np.arange(g.nrow*g.ncol).reshape(g.nrow,g.ncol))
-    mesh.cell_data['source_cell_id'] = ids[rows, cols].ravel()
-    mesh.cell_data['value'] = np.zeros(mesh.n_cells)
+    ordered_ids=ids[rows, cols].ravel()
     active = (dataset.boundaries.ibound[k, rows, cols] != 0).ravel()
     if cutaway:
-        # Remove northeast quadrant (x east of mid, y north of mid); topology static.
         ci = np.repeat(np.arange(g.nrow-1,-1,-1),g.ncol)
         cj = np.tile(np.arange(g.ncol),g.nrow)
         active &= ~((cj >= g.ncol//2) & (ci < g.nrow//2))
-    if not np.all(active):
-        mesh = mesh.extract_cells(np.flatnonzero(active))
+    count=int(active.sum())
+    if max_cells is not None and count>max_cells:
+        selected=sample_ids(active,max_cells); iy,ix=np.divmod(selected,g.ncol)
+        # Explicit original hexahedra, no averaging of field values.
+        px=np.stack(x,axis=2); py=np.stack(y,axis=2); pz=np.stack(z,axis=2)
+        corners=[]
+        for dx,dy,dz in ((0,0,0),(1,0,0),(1,1,0),(0,1,0),(0,0,1),(1,0,1),(1,1,1),(0,1,1)):
+            corners.append(np.column_stack((px[ix+dx,iy+dy,dz],py[ix+dx,iy+dy,dz],pz[ix+dx,iy+dy,dz])))
+        pts=np.stack(corners,axis=1).reshape(-1,3)
+        cells=np.column_stack((np.full(len(selected),8,dtype=np.int64),np.arange(len(selected)*8,dtype=np.int64).reshape(-1,8))).ravel()
+        mesh=pv.UnstructuredGrid(cells,np.full(len(selected),int(pv.CellType.HEXAHEDRON),dtype=np.uint8),pts)
+        mesh.cell_data['source_cell_id']=ordered_ids[selected]
+        mesh.cell_data['value']=np.zeros(len(selected))
+    else:
+        mesh = pv.StructuredGrid(np.stack(x,axis=2), np.stack(y,axis=2), np.stack(z,axis=2))
+        mesh.cell_data['source_cell_id'] = ordered_ids
+        mesh.cell_data['value'] = np.zeros(mesh.n_cells)
+        if not np.all(active): mesh = mesh.extract_cells(np.flatnonzero(active))
+    mesh.field_data['pv_source_cells']=[count]
+    mesh.field_data['pv_displayed_cells']=[mesh.n_cells]
     # Keep true hexahedral cells, including interior cells, for reliable picking.
     if mesh.n_cells:
         mesh.field_data['original_z'] = (np.asarray(mesh.points[:,2])-low)/ve + low

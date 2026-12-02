@@ -11,7 +11,9 @@ def main(argv=None):
     p.add_argument('--modflow',required=True); p.add_argument('--grb'); p.add_argument('--kind',choices=['head','drawdown','concentration'],default='head'); p.add_argument('--totim',type=float); p.add_argument('--layer',type=int,default=1)
     p.add_argument('--baseline'); p.add_argument('--baseline-time',type=float); p.add_argument('--compare'); p.add_argument('--baseline-b'); p.add_argument('--component'); p.add_argument('--zones'); p.add_argument('--observations'); p.add_argument('--obs-output'); p.add_argument('--site')
     p.add_argument('--export-map'); p.add_argument('--export-3d'); p.add_argument('--export-section'); p.add_argument('--section-line',nargs=4,type=float); p.add_argument('--probe',nargs=2,type=float); p.add_argument('--export'); p.add_argument('--gui',action='store_true')
+    p.add_argument('--lod-cells',type=int,help='Maximum original cells in 3D display (default GUI: 100000; export: full)')
     a=p.parse_args(argv)
+    if a.lod_cells is not None and a.lod_cells<1: p.error('--lod-cells must be positive')
     try:
         if a.gui:
             if any((a.export_map,a.export_3d,a.export_section,a.export)): raise ValueError('GUI and batch output are separate operations')
@@ -58,7 +60,7 @@ def main(argv=None):
                     kw=dict(cmap='viridis',scalar_bar_args={'title':units});
                     if a.compare or a.kind=='drawdown':
                         limit=float(d.np.max(d.np.abs(v.compressed()))) or 1.; kw.update(cmap='RdBu_r',clim=(-limit,limit))
-                    plot.add_mesh(d.mesh(g,v),scalars='value',show_edges=True,**kw); plot.view_isometric(); plot.show(screenshot=a.export_3d,auto_close=False,interactive=False)
+                    m=d.mesh(g,v,max_cells=a.lod_cells); meta['lod']={'source_cells':int(m.field_data['pv_source_cells'][0]),'displayed_cells':int(m.field_data['pv_displayed_cells'][0])}; plot.add_mesh(m,scalars='value',show_edges=True,**kw); plot.view_isometric(); plot.show(screenshot=a.export_3d,auto_close=False,interactive=False)
                 finally: plot.close()
                 d.jsonfile(a.export_3d+'.json',meta)
             print(json.dumps(meta,indent=2,allow_nan=False)); return 0

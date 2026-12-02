@@ -7,6 +7,7 @@ from pump_viewer.core import (StructuredGrid, GridTransform, BoundaryConditions,
                               ModelMetadata, ModelDataset, TimeUnit)
 from pump_viewer.io.budget.service import period_times
 from .detector import LegacyModflowError
+from pump_viewer.analysis.work import checkpoint, Cancelled
 from .head_reader import ModflowBinaryHeadSource
 
 
@@ -101,8 +102,10 @@ class MF6Adapter:
             raise MF6Error('MF6 requires flopy==3.12.0') from exc
         source = None
         try:
+            checkpoint("Loading MF6 input packages…")
             sim = flopy.mf6.MFSimulation.load(sim_ws=str(self.path.parent),
                                               verbosity_level=0, strict=True, lazy_io=True)
+            checkpoint("Reading grid and time axis…")
             from .mf6_transport import select_models, inventory
             model, transport = select_models(sim)
             dis = model.get_package('DIS')
@@ -142,6 +145,7 @@ class MF6Adapter:
             directory = Path(model.model_ws).resolve()
             head = _output(oc, 'head_filerecord', directory, True)
             cbc = _output(oc, 'budget_filerecord', directory, False)
+            checkpoint("Indexing saved heads…")
             source = MF6HeadSource(head, nlay=grid.nlay, nrow=grid.nrow, ncol=grid.ncol,
                                    time_unit=unit, strict=True)
             source.validate_index(grid.shape)
@@ -171,10 +175,11 @@ class MF6Adapter:
                     metadata.gwt_inventory = inventory(transport, dataset, times)
                 except (MF6Error, ValueError, OSError) as exc:
                     metadata.warnings += (f'GWT unavailable: {exc}',)
+            checkpoint("Model ready")
             return dataset
         except Exception as exc:
             if source is not None:
                 source.close()
-            if isinstance(exc, MF6Error):
+            if isinstance(exc, (MF6Error, Cancelled)):
                 raise
             raise MF6Error(f'{self.path}: {exc}') from exc

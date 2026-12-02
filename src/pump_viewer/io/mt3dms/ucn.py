@@ -6,6 +6,8 @@ Frames are read one saved transport record at a time (``get_data(idx=…)``);
 """
 from __future__ import annotations
 import threading
+from pump_viewer.io.mapped import mapped_array, ArrayCache, cache_limit
+from pump_viewer.analysis.work import checkpoint
 from pathlib import Path
 import numpy as np
 from pump_viewer.core import TimeAxis, TimePoint, TimeUnit
@@ -53,9 +55,22 @@ class UcnComponentSource:
         except Exception as exc:
             raise TransportFileError(f'UCN time records are inconsistent: {exc}') from exc
         self._totims = [t[3] for t in times]
-        # Truncated file check: the last record must be readable.
+        self._layer_cache=ArrayCache(cache_limit())
+        self._offsets={}
+        # Standard FloPy binary-layer index; unknown APIs fall back to the prior frame decoder.
+        positions=getattr(self._ucn,"iposarray",None)
+        names=set(rec.dtype.names or ())
+        if positions is not None and len(positions)==len(rec) and {"totim","ilay","nrow","ncol"}<=names:
+            dtype=np.dtype(self._ucn.realtype)
+            end=Path(self.path).stat().st_size
+            for r,offset in zip(rec,positions):
+                k=int(r["ilay"])-1; t=float(r["totim"]); offset=int(offset)
+                if not (0<=k<self.shape[0]) or (int(r["nrow"]),int(r["ncol"]))!=self.shape[1:] or offset<0 or offset+int(np.prod(self.shape[1:]))*dtype.itemsize>end:
+                    self.close(); raise TransportFileError(f"UCN {Path(self.path).name} has invalid or truncated indexed payload")
+                self._offsets.setdefault((t,k),[]).append((offset,dtype))
+        # Indexed payload bounds were checked above. For unfamiliar readers, retain the previous check.
         try:
-            self.read_frame(len(times) - 1)
+            if not self._offsets: self.read_frame(len(times) - 1)
         except TransportFileError:
             raise
         except Exception as exc:
@@ -81,10 +96,25 @@ class UcnComponentSource:
         return a
 
     def read_layer(self, time_index, layer):
-        return self.read_frame(time_index)[layer]
+        self._axis.by_index(time_index)
+        if type(layer) is not int or not 0<=layer<self.shape[0]: raise IndexError(layer)
+        checkpoint()
+        candidates=self._offsets.get((self._totims[time_index],layer),[])
+        if len(candidates)!=1: return self.read_frame(time_index)[layer]
+        offset,dtype=candidates[0]
+        with self._lock:
+            if getattr(self._ucn.file,"closed",False): raise TransportFileError("UCN source is closed")
+            data=self._layer_cache.get(offset)
+            if data is not None: return data
+            try:
+                with Path(self.path).open("rb") as f:
+                    data=mapped_array(f,offset,dtype,self.shape[1:]).astype(np.float64,copy=False)
+            except (ValueError,OSError) as exc: raise TransportFileError(str(exc)) from exc
+            self._layer_cache.put(offset,data); return data
 
     def close(self):
         try:
+            if hasattr(self,"_layer_cache"): self._layer_cache.clear()
             self._ucn.close()
         except Exception:
             pass

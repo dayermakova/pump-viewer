@@ -8,6 +8,9 @@ import csv
 import json
 import math
 import numpy as np
+from pump_viewer.analysis.work import checkpoint, Cancelled
+from .spatial import PolygonIndex
+from pump_viewer.analysis.lod import sample_ids
 from .mf6_adapter import MF6Error, MF6HeadSource, _mfdata, _output, _reject_ats, simulation_namefile
 from .mf6_transport import select_models
 from .scenario_compare import stats, saved_index
@@ -67,7 +70,13 @@ class Grid:
     crs: str | None=None
 
     def __post_init__(self):
-        self.polygons=tuple(polygon(p) for p in self.polygons)
+        normalized=[]
+        for i,p in enumerate(self.polygons):
+            if i%1024==0: checkpoint()
+            normalized.append(polygon(p))
+        self.polygons=tuple(normalized)
+        self._spatial_index=None
+        for p in self.polygons: p.flags.writeable=False
         self.centers=np.asarray(self.centers,float); self.top=np.asarray(self.top,float).reshape(-1)
         self.botm=np.asarray(self.botm,float); self.domain=np.asarray(self.domain)
         n=len(self.polygons)
@@ -84,11 +93,16 @@ class Grid:
     def compatible(self,b,*,mask=False):
         if self.shape!=b.shape or self.origin!=b.origin or self.crs!=b.crs or not all(np.array_equal(a,c) for a,c in zip(self.polygons,b.polygons)) or not all(np.array_equal(getattr(self,n),getattr(b,n)) for n in ('centers','top','botm')) or (mask and not np.array_equal(self.domain,b.domain)):
             raise ValueError('DISV geometry / ordering / transform mismatch')
+    @property
+    def spatial_index(self):
+        if self._spatial_index is None: self._spatial_index=PolygonIndex(self.polygons)
+        return self._spatial_index
     def locate(self,x,y):
         q=np.array([x,y],float)
         if not np.isfinite(q).all(): raise ValueError('Nonfinite probe')
         ids=[]
-        for i,p in enumerate(self.polygons):
+        for i in self.spatial_index.point(q):
+            p=self.polygons[i]
             edge=np.roll(p,-1,axis=0)-p
             if np.all(cross(edge,q-p)>=-1e-9*np.maximum(1.,np.linalg.norm(edge,axis=1))): ids.append(i)
         if len(ids)!=1: raise ValueError(f'Probe outside grid or ambiguous boundary ({len(ids)} cells)')
@@ -96,7 +110,7 @@ class Grid:
     def intervals(self,a,b):
         a,b=np.asarray(a,float),np.asarray(b,float); length=float(np.linalg.norm(b-a))
         if not np.isfinite(length) or length<=0: raise ValueError('Invalid section line')
-        hits=sorted((r[0]*length,r[1]*length,i) for i,p in enumerate(self.polygons) if (r:=clip_segment(p,a,b)) is not None)
+        hits=sorted((r[0]*length,r[1]*length,i) for i in self.spatial_index.segment(a,b) if (r:=clip_segment(self.polygons[i],a,b)) is not None)
         if not hits: raise ValueError('Section misses grid')
         if any(c[0]<d[1]-1e-7*max(1.,length) for d,c in zip(hits,hits[1:])): raise ValueError('Section overlaps cell boundary; offset the line slightly')
         return hits
@@ -131,7 +145,9 @@ class Project:
         self.stack=ExitStack(); self.path=simulation_namefile(path)
         if self.path is None or not self.path.is_file(): raise MF6Error('Select mfsim.nam')
         try:
+            checkpoint("Loading DISV input packages…")
             sim=flopy.mf6.MFSimulation.load(sim_ws=str(self.path.parent),verbosity_level=0,strict=True,lazy_io=True)
+            checkpoint("Validating DISV polygons…")
             model,transport=select_models(sim); dis,self.grid=package_grid(model)
             allowed={'disv','ic','npf','sto','oc','chd','wel','drn','ghb','riv','rch','rcha','evt','evta','obs','hfb','nam'}
             bad={p.package_type.lower() for p in model.packagelist}-allowed
@@ -141,9 +157,11 @@ class Project:
             periods=tuple((float(r[0]),int(r[1]),float(r[2])) for r in _mfdata(sim.tdis,'perioddata')); self.times,self.deltas=period_times(periods)
             directory=Path(model.model_ws).resolve(); self.grb=Path(grb).resolve() if grb else directory/(dis.filename+'.grb')
             from flopy.mf6.utils import MfGrdFile
+            checkpoint("Checking binary grid…")
             self.binary=MfGrdFile(str(self.grb)); validate_grb(self.grid,self.binary)
             self.grid.crs=getattr(self.binary,'crs',None)
             oc=model.get_package('OC'); self.cbc=_output(oc,'budget_filerecord',directory,False)
+            checkpoint("Indexing saved heads and concentration…")
             self.head=self._source(_output(oc,'head_filerecord',directory,True),'HEAD')
             self.concentration=None; self.component=None; self.transport_warning=None
             if transport is not None:
@@ -151,6 +169,7 @@ class Project:
                     _,tg=package_grid(transport); self.grid.compatible(tg,mask=True)
                     ucn=_output(transport.get_package('OC'),'concentration_filerecord',Path(transport.model_ws),True)
                     self.concentration=self._source(ucn,'CONCENTRATION'); self.component=transport.name
+                except Cancelled: raise
                 except Exception as e: self.transport_warning=str(e)
         except BaseException:
             self.stack.close(); raise
@@ -172,11 +191,27 @@ class Project:
             return self.concentration
         if kind in ('head','drawdown'): return self.head
         raise ValueError('Unknown quantity')
+    def read_layer(self,kind,time,layer):
+        s=self.source(kind); idx=saved_index(s.time_axis,time)
+        a=np.ma.asarray(s.read_layer(idx,layer)).reshape(self.grid.shape[1])
+        v=np.asarray(np.ma.getdata(a),float)
+        return np.ma.array(v,mask=np.ma.getmaskarray(a)|~(self.grid.domain[layer]>0)|~np.isfinite(v)|(np.abs(v)>=1e29))
     def read(self,kind,time):
         s=self.source(kind); idx=saved_index(s.time_axis,time)
         a=np.ma.asarray(s.read_frame(idx)).reshape(self.grid.shape)
         v=np.asarray(np.ma.getdata(a),float); mask=np.ma.getmaskarray(a)|~self.grid.active|~np.isfinite(v)|(np.abs(v)>=1e29)
         return np.ma.array(v,mask=mask)
+    def values_layer(self,kind,time,layer,baseline=None,baseline_time=None):
+        a=self.read_layer(kind,time,layer)
+        if kind!="drawdown": return a
+        if not baseline: raise ValueError("Drawdown requires an explicit DISV reference project")
+        with Project(baseline) as b:
+            self.grid.compatible(b.grid)
+            if self.unit!=b.unit: raise ValueError("Reference time units differ")
+            if baseline_time is None:
+                if len(b.head.time_axis)!=1: raise ValueError("Specify --baseline-time for multi-state reference")
+                baseline_time=b.head.time_axis.by_index(0).totim
+            return b.read_layer("head",baseline_time,layer)-a
     def values(self,kind,time,baseline=None,baseline_time=None):
         a=self.read(kind,time)
         if kind!='drawdown': return a
@@ -197,6 +232,16 @@ def compare(a,b,kind,time,baseline_a=None,baseline_b=None,baseline_time=None,com
         raise ValueError('GWT component mismatch; verify species and concentration units')
     v=b.values(kind,time,baseline_b,baseline_time)-a.values(kind,time,baseline_a,baseline_time)
     if not v.count(): raise ValueError('No jointly valid cells')
+    return v
+
+
+def compare_layer(a,b,kind,time,layer,baseline_a=None,baseline_b=None,baseline_time=None,component=None):
+    a.grid.compatible(b.grid)
+    if a.unit!=b.unit: raise ValueError('Scenario time units differ')
+    if kind=='concentration' and (not a.component or a.component!=b.component or (component and component!=a.component)):
+        raise ValueError('GWT component mismatch; verify species and concentration units')
+    v=b.values_layer(kind,time,layer,baseline_b,baseline_time)-a.values_layer(kind,time,layer,baseline_a,baseline_time)
+    if not v.count(): raise ValueError('No jointly valid cells in selected layer')
     return v
 
 
@@ -309,24 +354,26 @@ def figure_section(grid,values,line,title,units,diverging=False):
     ax.add_collection(c); ax.autoscale_view(); ax.set(xlabel='Distance along line (m)',ylabel='Elevation (m)',title=title); fig.colorbar(c,ax=ax,label=units); return fig
 
 
-def mesh(grid,values):
+def mesh(grid,values,max_cells=None):
     """One convex prism per active cell, triangulated into VTK wedges.
     Collinear edge vertices are omitted only for tessellation, never map/probe.
     """
     import pyvista as pv
     points=[]; cells=[]; types=[]; scalars=[]; node=[]
-    for k in range(grid.shape[0]):
-        for i,p in enumerate(grid.polygons):
-            if np.ma.is_masked(values[k,i]): continue
-            # Remove collinear vertices before fan triangulation.
-            e=np.roll(p,-1,axis=0)-p; prev=np.roll(e,1,axis=0)
-            keep=np.abs(cross(prev,e))>1e-12*np.linalg.norm(prev,axis=1)*np.linalg.norm(e,axis=1)
-            p=p[keep]; n=len(p); start=len(points)
-            points.extend((x,y,grid.botm[k,i]) for x,y in p); points.extend((x,y,grid.layer_top(k)[i]) for x,y in p)
-            for j in range(1,n-1):
-                cells.extend([6,start,start+j,start+j+1,start+n,start+n+j,start+n+j+1]); types.append(int(pv.CellType.WEDGE)); scalars.append(float(values[k,i])); node.append(k*grid.shape[1]+i+1)
+    active=grid.active & ~np.ma.getmaskarray(values) & np.isfinite(np.ma.getdata(values))
+    ids=sample_ids(active,max_cells)
+    for n_selected,node_id in enumerate(ids):
+        if n_selected%256==0: checkpoint()
+        k,i=divmod(int(node_id),grid.shape[1]); p=grid.polygons[i]
+        # Remove collinear vertices before fan triangulation.
+        e=np.roll(p,-1,axis=0)-p; prev=np.roll(e,1,axis=0)
+        keep=np.abs(cross(prev,e))>1e-12*np.linalg.norm(prev,axis=1)*np.linalg.norm(e,axis=1)
+        p=p[keep]; n=len(p); start=len(points)
+        points.extend((x,y,grid.botm[k,i]) for x,y in p); points.extend((x,y,grid.layer_top(k)[i]) for x,y in p)
+        for j in range(1,n-1):
+            cells.extend([6,start,start+j,start+j+1,start+n,start+n+j,start+n+j+1]); types.append(int(pv.CellType.WEDGE)); scalars.append(float(values[k,i])); node.append(k*grid.shape[1]+i+1)
     if not types: raise ValueError('No valid 3D cells')
-    out=pv.UnstructuredGrid(np.asarray(cells,dtype=np.int64),np.asarray(types,dtype=np.uint8),np.asarray(points,float)); out.cell_data['value']=scalars; out.cell_data['node']=node; return out
+    out=pv.UnstructuredGrid(np.asarray(cells,dtype=np.int64),np.asarray(types,dtype=np.uint8),np.asarray(points,float)); out.cell_data['value']=scalars; out.cell_data['node']=node; out.field_data['pv_source_cells']=[int(active.sum())]; out.field_data['pv_displayed_cells']=[len(ids)]; return out
 
 
 def png(fig,target):

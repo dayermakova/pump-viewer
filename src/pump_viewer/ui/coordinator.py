@@ -2,6 +2,8 @@
 from __future__ import annotations
 from dataclasses import dataclass, replace
 from collections import OrderedDict, deque
+from threading import Event
+from pump_viewer.analysis.work import work_scope, checkpoint
 import numpy as np
 from PySide6.QtCore import QObject, Signal, Slot, QRunnable, QThreadPool, QTimer, Qt, QCoreApplication, QEvent
 from .model import compute_bundle
@@ -27,12 +29,17 @@ class WorkerSignals(QObject):
     error = Signal(object, str)
 
 class Task(QRunnable):
-    def __init__(self, token, operation):
+    def __init__(self, token, operation, cancel=None):
         super().__init__()
         self.token, self.operation = token, operation
         self.signals = WorkerSignals()
+        self.cancel = cancel if cancel is not None else Event()
     def run(self):
-        try: self.signals.ready.emit((self.token, self.operation()))
+        try:
+            with work_scope(self.cancel):
+                value=self.operation()
+                checkpoint()
+            self.signals.ready.emit((self.token,value))
         except Exception as exc: self.signals.error.emit(self.token, f'{type(exc).__name__}: {exc}')
         finally: self.operation = None
 
@@ -61,13 +68,16 @@ class FrameCoordinator(QObject):
         self.pending = None
         self.cache = OrderedDict()
         self.cache_bytes = 0
-        self.cache_limit_bytes = CACHE_LIMIT_BYTES
+        from pump_viewer.io.mapped import cache_limit
+        # The frame-cache cap is independent from per-reader layer caches.
+        self.cache_limit_bytes = cache_limit(CACHE_LIMIT_BYTES, env="PV_FRAME_CACHE_MIB")
         self.max_cache_bytes = 0
         self.prefetch_queue = deque(maxlen=PREFETCH_DEPTH)
         self.prefetched = 0
         self.pump = self.base = self.mapping = None
         self._tasks = set()
         self._closed = False
+        self._active_cancel = None
         self._cached_payload = None
         self._cache_timer = QTimer(self)
         self._cache_timer.setSingleShot(True)
@@ -91,9 +101,11 @@ class FrameCoordinator(QObject):
         if index in self.cache:
             self.cache_bytes -= bundle_nbytes(self.cache.pop(index))
         size = bundle_nbytes(bundle)
+        if size > self.cache_limit_bytes or self.cache_limit_bytes <= 0:
+            return  # oversized frames may be displayed but must not be cached
         self.cache[index] = bundle
         self.cache_bytes += size
-        while self.cache_bytes > self.cache_limit_bytes and len(self.cache) > 1:
+        while self.cache_bytes > self.cache_limit_bytes and self.cache:
             _, old = self.cache.popitem(last=False)
             self.cache_bytes -= bundle_nbytes(old)
         self.max_cache_bytes = max(self.max_cache_bytes, self.cache_bytes)
@@ -112,10 +124,12 @@ class FrameCoordinator(QObject):
         """Invalidate a load immediately, even before the debounce timer fires."""
         self.sequence += 1
         self.pending = None
+        if self._active_cancel is not None: self._active_cancel.set()
 
     def request(self, index):
         if self._closed or self.pump is None: return
         self.sequence += 1
+        if self._active_cancel is not None: self._active_cancel.set()
         token = (self.generation, self.sequence, index)
         if index in self.cache:
             bundle = self.cache[index]
@@ -153,7 +167,8 @@ class FrameCoordinator(QObject):
             return
         self.active = True
         self.busy_changed.emit(True)
-        task = Task(token, lambda: compute_bundle(self.pump, self.base, self.mapping, index, gen, req))
+        self._active_cancel=Event()
+        task = Task(token, lambda: compute_bundle(self.pump, self.base, self.mapping, index, gen, req),self._active_cancel)
         self._tasks.add(task)
         task.signals.ready.connect(self._complete, Qt.ConnectionType.QueuedConnection)
         task.signals.error.connect(self._failed, Qt.ConnectionType.QueuedConnection)
@@ -168,7 +183,8 @@ class FrameCoordinator(QObject):
         token = (self.generation, -1, index)   # -1: never displayed directly
         self.active = True
         gen = self.generation
-        task = Task(token, lambda: compute_bundle(self.pump, self.base, self.mapping, index, gen, -1))
+        self._active_cancel=Event()
+        task = Task(token, lambda: compute_bundle(self.pump, self.base, self.mapping, index, gen, -1),self._active_cancel)
         self._tasks.add(task)
         task.signals.ready.connect(self._complete, Qt.ConnectionType.QueuedConnection)
         task.signals.error.connect(self._failed, Qt.ConnectionType.QueuedConnection)
@@ -178,6 +194,7 @@ class FrameCoordinator(QObject):
         self._tasks.clear()
         token, bundle = payload
         self.active = False
+        self._active_cancel=None
         if not self._closed and token[0] == self.generation:
             self._store(token[2], bundle)
             if token[1] == -1:
@@ -191,6 +208,7 @@ class FrameCoordinator(QObject):
     def _failed(self, token, message):
         self._tasks.clear()
         self.active = False
+        self._active_cancel=None
         if token[1] == -1:          # a failed read-ahead is retried as a normal request later
             self._dispatch()
             return
@@ -200,6 +218,7 @@ class FrameCoordinator(QObject):
         self._dispatch()
     def shutdown(self):
         self._closed = True
+        if self._active_cancel is not None: self._active_cancel.set()
         self._cache_timer.stop()
         self._cached_payload = None
         self.pending = None
