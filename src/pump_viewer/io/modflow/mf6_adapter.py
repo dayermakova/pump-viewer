@@ -103,11 +103,8 @@ class MF6Adapter:
         try:
             sim = flopy.mf6.MFSimulation.load(sim_ws=str(self.path.parent),
                                               verbosity_level=0, strict=True, lazy_io=True)
-            if len(sim.model_names) != 1:
-                raise MF6Error('MVP supports exactly one GWF model; coupled simulations unsupported')
-            model = sim.get_model(sim.model_names[0])
-            if str(model.model_type).lower() not in ('gwf', 'gwf6'):
-                raise MF6Error('Only GWF is supported')
+            from .mf6_transport import select_models, inventory
+            model, transport = select_models(sim)
             dis = model.get_package('DIS')
             if dis is None or dis.package_type.lower() != 'dis':
                 raise MF6Error('Only structured DIS is supported; DISV/DISU unsupported')
@@ -169,6 +166,11 @@ class MF6Adapter:
                 'idomain': 'IDOMAIN > 0 active; 0 and -1 masked', 'starting_heads': 'IC STRT is not a natural baseline'})
             dataset = ModelDataset(grid, transform, BoundaryConditions(ibound), source, metadata)
             dataset.validate()
+            if transport is not None:
+                try:
+                    metadata.gwt_inventory = inventory(transport, dataset, times)
+                except (MF6Error, ValueError, OSError) as exc:
+                    metadata.warnings += (f'GWT unavailable: {exc}',)
             return dataset
         except Exception as exc:
             if source is not None:

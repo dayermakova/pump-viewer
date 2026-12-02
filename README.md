@@ -24,7 +24,7 @@ launch. Do not describe this build as notarized.
 
 ## MODFLOW 6 (new in 0.10.0 beta)
 
-Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, coupled/advanced packages, layer/zone budget and MF6 particles are not supported. See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISV/DISU, ATS, other coupled models/advanced GWF packages, layer/zone budget and MF6 particles are not supported. See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
 
 ## Main capabilities
 
@@ -92,3 +92,7 @@ its separate licensing and release checks are complete. Once available:
 Pump Viewer application source code is distributed under the MIT License.
 Copyright (c) 2026 Daria Ermakova. Third-party components remain under their
 respective licenses; see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
+
+### MF6 GWT (MVP-04, candidate)
+
+One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. Solver and GUI acceptance pending. [MVP-04 instructions](MF6_MVP_04.md).

@@ -107,6 +107,10 @@ def component_dataset(pump, component, source=None):
     ICBUND every cell is kept and only the UCN inactive marker hides cells.
     """
     from .ucn import UcnComponentSource
+    is_gwt = component.metadata.get("format") == "mf6-gwt"
+    if source is None and is_gwt:
+        from pump_viewer.io.modflow.mf6_transport import concentration_source
+        source = concentration_source(component, pump)
     src = source or UcnComponentSource(component.path, (pump.grid.nlay, pump.grid.nrow, pump.grid.ncol),
                                        pump.metadata.time_unit)
     mask = component.mask
@@ -114,10 +118,10 @@ def component_dataset(pump, component, source=None):
     cinact = component.cinact if component.cinact is not None else 1e30
     md = ModelMetadata(
         name=f'{pump.metadata.name} | {component.id}',
-        source_format=f'{pump.metadata.source_format} | MT3DMS UCN', length_unit=pump.metadata.length_unit,
+        source_format='mf6-gwt' if is_gwt else f'{pump.metadata.source_format} | MT3DMS UCN', length_unit=pump.metadata.length_unit,
         time_unit=pump.metadata.time_unit, source_files=tuple(pump.metadata.source_files) + (component.path,),
         warnings=tuple(() if mask is not None and mask.known else ('transport mask unknown (no ICBUND)',)),
-        adapter_version='pump_viewer.io.mt3dms', hdry=None, hnoflo=cinact)
+        adapter_version='pump_viewer.io.mt3dms', hdry=-1e30 if is_gwt else None, hnoflo=cinact)
     md.quantity = 'concentration'
     md.quantity_units = component.units
     md.transport_mask_status = mask.status if mask is not None else 'unknown'

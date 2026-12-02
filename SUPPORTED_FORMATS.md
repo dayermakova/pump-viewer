@@ -77,6 +77,10 @@ soil-deformation solver and does not compute concentrations or settlements itsel
 ### MODFLOW 6 (0.10.0 beta, verified on two small solver models)
 
 Single GWF structured DIS, explicit metres, known TDIS units; saved HEAD and
-whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, coupled
+whole-model CBC terms via `--modflow mfsim.nam`. No DISV/DISU, ATS, other coupled
 models, advanced packages, layer/zone budgets or MF6 particle tracking.
 See [MF6_MVP_01.md](MF6_MVP_01.md) for the acceptance procedure and limitations.
+
+### MF6 GWT (MVP-04, candidate)
+
+One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. Solver and GUI acceptance pending. [MVP-04 instructions](MF6_MVP_04.md).

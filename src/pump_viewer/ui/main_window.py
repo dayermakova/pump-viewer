@@ -602,7 +602,14 @@ class MainWindow(QMainWindow):
         self._apply_mode_defaults(initial_mode)
         self._update_scale_controls()
         self.section_panel.bind(pump)
-        self.budget_panel.bind(pump)
+        if pump.metadata.source_format == "mf6-gwt":
+            self.budget_panel.set_project(None)
+            self.budget_panel.dataset = None
+            self.budget_dock.setEnabled(False)
+            self.budget_panel.status.setText("GWT mass budget not supported; use flow window for water budget")
+        else:
+            self.budget_dock.setEnabled(True)
+            self.budget_panel.bind(pump)
         self.particle_panel.bind(pump)
         self._bind_observations(pump)
         tp = pump.heads.time_axis.by_index(initial_time_index)
@@ -866,7 +873,7 @@ class MainWindow(QMainWindow):
         notes = []
         t = self.transport
         if t is not None and t.kind == 'concentration':
-            banner += ' · MT3DMS EXPERIMENTAL'
+            banner += ' · MF6 GWT BETA' if t.component.metadata.get('format') == 'mf6-gwt' else ' · MT3DMS EXPERIMENTAL'
             if t.component.mask is None or not t.component.mask.known:
                 notes.append('transport mask unknown (no ICBUND) — active area not confirmed')
         if t is not None and t.kind in ('compaction', 'subsidence'):
@@ -1507,7 +1514,7 @@ class MainWindow(QMainWindow):
             if mask is None or not mask.known:
                 lines[4] = 'ICBUND unknown (no BTN): transport mask not confirmed'
             else:
-                lines[4] = f'ICBUND {icb}' + (' — constant concentration' if icb < 0 else
+                lines[4] = (f'IDOMAIN active mask {icb}' if self.transport.component.metadata.get('format') == 'mf6-gwt' else f'ICBUND {icb}') + (' — constant concentration' if icb < 0 else
                                                ' — inactive transport cell' if icb == 0 else ' — active')
         if self.transport is not None and self.transport.kind == 'subsidence':
             k = 0                                  # land-surface field: no layer
@@ -2243,16 +2250,21 @@ class MainWindow(QMainWindow):
             comp.setEnabled(len(ctx.inventory.components) > 1)
             comp.setToolTip(ctx.component.name)
             mask = ctx.component.mask
-            mask_text = (f'ICBUND from {Path(mask.source).name}' if mask is not None and mask.known
-                         else 'transport mask unknown (no ICBUND)')
-            self.setWindowTitle(f'Pump Viewer {__display_version__} — MT3DMS concentration (EXPERIMENTAL) — {ctx.component.name}')
-            self.project_tree.addTopLevelItem(QTreeWidgetItem(['MT3DMS support: EXPERIMENTAL (UCN reader '
-                                                               'checked on synthetic files only)']))
-            try:
-                self.statusBar().showMessage('MT3DMS concentrations: EXPERIMENTAL in 1.0 — the UCN reader is '
-                                             'verified on synthetic test files only; no real mm4 UCN', 15000)
-            except Exception:
-                pass
+            if ctx.component.metadata.get('format') == 'mf6-gwt':
+                mask_text = 'IDOMAIN > 0 (active mask)'
+                self.setWindowTitle(f'Pump Viewer {__display_version__} — MF6 GWT concentration (BETA) — {ctx.component.name}')
+                self.statusBar().showMessage('MF6 GWT: saved concentrations, model units; no mass budget', 15000)
+            else:
+                mask_text = (f'ICBUND from {Path(mask.source).name}' if mask is not None and mask.known
+                             else 'transport mask unknown (no ICBUND)')
+                self.setWindowTitle(f'Pump Viewer {__display_version__} — MT3DMS concentration (EXPERIMENTAL) — {ctx.component.name}')
+                self.project_tree.addTopLevelItem(QTreeWidgetItem(['MT3DMS support: EXPERIMENTAL (UCN reader '
+                                                                   'checked on synthetic files only)']))
+                try:
+                    self.statusBar().showMessage('MT3DMS concentrations: EXPERIMENTAL in 1.0 — the UCN reader is '
+                                                 'verified on synthetic test files only; no real mm4 UCN', 15000)
+                except Exception:
+                    pass
             self.project_tree.addTopLevelItem(QTreeWidgetItem([f'Transport: {ctx.component.name}']))
             self.project_tree.addTopLevelItem(QTreeWidgetItem([f'Units: {ctx.component.units}']))
             self.project_tree.addTopLevelItem(QTreeWidgetItem([f'Mask: {mask_text}']))
@@ -2267,7 +2279,9 @@ class MainWindow(QMainWindow):
             if directory is not None:
                 try:
                     g = self.pump.grid
-                    inv = discover_transport(directory, (g.nlay, g.nrow, g.ncol))
+                    inv = (getattr(self.pump.metadata, "gwt_inventory", None)
+                           if self.pump.metadata.source_format == "mf6" else
+                           discover_transport(directory, (g.nlay, g.nrow, g.ncol)))
                 except Exception as exc:  # never block the flow model
                     LOGGER.warning('MT3DMS discovery failed: %s', exc)
             self.transport_inventory = inv
@@ -2275,7 +2289,7 @@ class MainWindow(QMainWindow):
             found = inv is not None and inv.found
             box.model().item(box.findData('concentration')).setEnabled(found)
             box.setItemData(box.findData('concentration'),
-                            inv.summary() if inv is not None else RESULTS_NOT_FOUND, Qt.ToolTipRole)
+                            inv.summary() if inv is not None else ('; '.join(w for w in self.pump.metadata.warnings if w.startswith('GWT unavailable:')) or ('MF6 GWT results not found' if self.pump.metadata.source_format == 'mf6' else RESULTS_NOT_FOUND)), Qt.ToolTipRole)
             if found:
                 for c in inv.components:
                     comp.addItem(c.id, c.id)
@@ -2285,7 +2299,7 @@ class MainWindow(QMainWindow):
                 comp.setEnabled(False)
                 comp.setToolTip(RESULTS_NOT_FOUND)
             self.project_tree.addTopLevelItem(QTreeWidgetItem(
-                ['Transport: ' + (inv.summary() if inv is not None else RESULTS_NOT_FOUND)]))
+                ['Transport: ' + (inv.summary() if inv is not None else ('; '.join(w for w in self.pump.metadata.warnings if w.startswith('GWT unavailable:')) or ('MF6 GWT results not found' if self.pump.metadata.source_format == 'mf6' else RESULTS_NOT_FOUND)))]))
             self._bind_deformation_flow()
         comp.blockSignals(False)
 
@@ -2821,7 +2835,7 @@ class MainWindow(QMainWindow):
             try:
                 ds = component_dataset(self.pump, comp)
             except (TransportFileError, OSError) as exc:
-                self.statusBar().showMessage(f'Error | MT3DMS: {exc}')
+                self.statusBar().showMessage(f'Error | Transport: {exc}')
                 return None
             w = MainWindow(ds, None, None, initial_layer=self.state.primary_layer,
                            transport=TransportContext(inv, comp, self))

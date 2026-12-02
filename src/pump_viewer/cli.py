@@ -161,13 +161,13 @@ def main(argv=None):
     obs.add_argument('--cell', nargs=3, type=int, metavar=('LAYER', 'ROW', 'COLUMN'), help='Cell, 1-based')
     obs.add_argument('--export-timeseries', metavar='CSV', help='Head/Δh (--mode) of the cell over all stored steps')
     obs.add_argument('--export-timeseries-png', metavar='PNG', help='Time-series plot PNG (headless)')
-    tr = parser.add_argument_group('MT3DMS transport (read-only)')
+    tr = parser.add_argument_group('MT3DMS / MF6 GWT transport (read-only)')
     tr.add_argument('--list-transport-components', action='store_true',
-                    help='Inventory of MT3DMS files and UCN components')
+                    help='Inventory of MT3DMS or MF6 GWT concentrations')
     tr.add_argument('--data', choices=['head', 'drawdown', 'concentration', 'compaction', 'subsidence'],
-                    help='Quantity for --export-timeseries (concentration = MT3DMS UCN; '
+                    help='Quantity for --export-timeseries (concentration = MT3DMS or MF6 GWT; '
                          'compaction / subsidence = MODFLOW IBS/SUB/SWT output)')
-    tr.add_argument('--component', metavar='ID', help='MT3DMS component id (e.g. MT3D001)')
+    tr.add_argument('--component', metavar='ID', help='Transport component id (e.g. MT3D001 or solute)')
     de = parser.add_argument_group('Compaction / subsidence (read-only, V1 stage 5)')
     de.add_argument('--list-deformation-results', action='store_true',
                     help='List IBS/SUB/SWT packages, deformation outputs and observation files')
@@ -205,8 +205,8 @@ def main(argv=None):
     if args.data in ('head', 'drawdown'):
         args.mode = args.data
     if args.list_transport_components or args.data == 'concentration':
-        if not args.pmwin:
-            parser.error('MT3DMS commands require --pmwin')
+        if bool(args.pmwin) == bool(args.modflow):
+            parser.error('Transport commands require exactly one of --pmwin or --modflow')
         if args.cell and min(args.cell) < 1:
             parser.error('--cell indices are 1-based')
         try:

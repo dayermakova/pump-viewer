@@ -2,6 +2,8 @@
 
 ## 0.10.0 beta — local candidate
 
+- MVP-04 candidate: coupled GWF/GWT DIS import, concentration views and cell series; real solver acceptance pending.
+
 - Read calculated MODFLOW 6 single GWF/DIS simulations via `mfsim.nam`, with lazy saved heads, time steps, IDOMAIN masking, maps, 3D and sections.
 - Whole-model saved CBC budget via FloPy; explicit baseline for drawdown.
 - Metric TWRI and transient demo generators; numerical solver comparison tests.

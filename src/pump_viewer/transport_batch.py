@@ -5,19 +5,22 @@ import sys
 
 
 def run(args):
-    from .ui.model import open_scenario
+    from .ui.model import open_scenario, open_modflow_scenario
     from .io.mt3dms import discover_transport, component_dataset, RESULTS_NOT_FOUND
     from .analysis.timeseries import cell_time_series, write_series_csv
-    pump, base, mapping = open_scenario(args.pmwin, args.baseline)
+    pump, base, mapping = (open_scenario(args.pmwin, args.baseline) if args.pmwin else open_modflow_scenario(args.modflow, args.baseline))
     try:
         g = pump.grid
-        inv = discover_transport(args.pmwin, (g.nlay, g.nrow, g.ncol))
+        inv = (discover_transport(args.pmwin, g.shape) if args.pmwin else getattr(pump.metadata, "gwt_inventory", None))
+        if inv is None:
+            print("MF6 GWT concentration unavailable: " + "; ".join(pump.metadata.warnings), file=sys.stderr)
+            return 3
         if args.list_transport_components:
-            print(f'MT3DMS inventory of {args.pmwin}:')
+            print(f'{"MT3DMS" if args.pmwin else "MF6 GWT"} inventory of {args.pmwin or args.modflow}:')
             for e in inv.entries:
                 size = 'missing' if e.size is None else f'{e.size} B'
                 print(f'  {os.path.basename(e.path):28s} {size:>12s} | {e.format} | {e.purpose} | {e.status}')
-            print(f'  ICBUND: {inv.mask.status}' + (f' {inv.mask.counts()}' if inv.mask.known else ''))
+            print(f'  {"ICBUND" if args.pmwin else "IDOMAIN"}: {inv.mask.status}' + (f' {inv.mask.counts()}' if inv.mask.known else ''))
             if inv.found:
                 for c in inv.components:
                     print(f'component {c.id}: {c.name} | units {c.units} | records {c.metadata.get("records")}')

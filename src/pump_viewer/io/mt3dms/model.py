@@ -71,4 +71,5 @@ class TransportInventory:
     def summary(self):
         if not self.found:
             return RESULTS_NOT_FOUND
-        return f'{len(self.components)} MT3DMS component(s): ' + ', '.join(c.id for c in self.components)
+        kind = 'MF6 GWT' if self.components[0].metadata.get('format') == 'mf6-gwt' else 'MT3DMS'
+        return f'{len(self.components)} {kind} component(s): ' + ', '.join(c.id for c in self.components)

@@ -80,7 +80,7 @@ def describe_fields(pump, baseline=None, transport_inventory=None, deformation_i
             'concentration', LABELS['concentration'], True, units=', '.join(units), time_axis='ucn',
             masks=('valid', 'inactive', 'missing') + (() if known else ('suspect',)),
             scale='per component: range over all transport steps', sources=files, components=comps,
-            notes=(('ICBUND mask from BTN',) if known else ('transport mask unknown (no ICBUND)',)))
+            notes=(('IDOMAIN active mask',) if known and all(c.metadata.get('format') == 'mf6-gwt' for c in inv.components) else ('ICBUND mask from BTN',) if known else ('transport mask unknown (no ICBUND)',)))
     else:
         from pump_viewer.io.mt3dms import RESULTS_NOT_FOUND
         out['concentration'] = FieldSource('concentration', LABELS['concentration'], False,
