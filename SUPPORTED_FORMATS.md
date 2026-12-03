@@ -107,3 +107,7 @@ id,layer,cell2d,totim,observed. See [MF6_MVP_09.md](MF6_MVP_09.md).
 ### MODPATH 7 (MVP-10)
 
 ASCII pathline, endpoint and timeseries outputs; optional MF6 DIS/DISV grid overlays, particle group/status filtering, travel-time markers and sampled contributing cells. See [MF6_MVP_10.md](MF6_MVP_10.md). Not continuous capture-zone delineation; no bundled solver.
+
+## GIS (MVP-12)
+
+DIS/DISV/PMWIN cell-centred head, drawdown and concentration maps with approximate contours; GeoJSON vector import/export, optional Shapefile and GeoTIFF. Model CRS is not guessed; unknown CRS remains local. See [MVP-12](MF6_MVP_12.md).

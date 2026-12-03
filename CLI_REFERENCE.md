@@ -299,3 +299,27 @@ animation style (V1 stage 9.4/9.5, shared with the GUI):
                         Seconds holding the last step
   --animation-preview   Only write start / middle / end control frames (PNG)
 ```
+
+## MVP-12 GIS and paired reader benchmark
+
+`pump-viewer contours --help`, `pump-viewer gis-export --help`, `pump-viewer benchmark --help`. Examples and CRS conventions in [MVP-12](MF6_MVP_12.md).
+
+### Engineering PDF report
+
+`pump-viewer report --modflow MODEL/mfsim.nam --totim TIME --output report.pdf`
+(or `--pmwin PROJECT`; add `--disv` for vertex grids). Options include
+`--baseline`, `--baseline-time` (DISV), `--zones`, `--observations`,
+`--obs-output`, `--site`, `--layer`, `--step`, `--section-row`,
+`--section-line X1 Y1 X2 Y2` (DISV), `--georef`, `--crs`, `--overlay`,
+`--overlay-native`. Use `--gui` instead of `--output` for the report dialog.
+Missing optional inputs are documented; explicit invalid inputs fail.
+
+## Local solver execution (MVP-14)
+
+```bash
+pump-viewer run --modflow model/mfsim.nam --exe mf6 --work-root ./runs
+pump-viewer run --pmwin exported-model --namefile model.nam --exe mf2005 --open
+pump-viewer run --gui
+```
+
+The run parent must be outside the model source directory. Use `--open` only when a graphical session is available. See `MF6_MVP_14.md` for supported inputs, diagnostics and error statuses.

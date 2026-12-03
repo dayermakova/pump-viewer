@@ -194,6 +194,18 @@ class MainWindow(QMainWindow):
         mp_action = QAction("MODPATH 7", self)
         mp_action.triggered.connect(self._open_modpath)
         toolbar.addAction(mp_action)
+        gis_action = QAction("Contours / GIS", self)
+        gis_action.triggered.connect(self._open_gis)
+        toolbar.addAction(gis_action)
+        report_action = QAction("PDF Report", self)
+        report_action.triggered.connect(self._open_report)
+        toolbar.addAction(report_action)
+        diag_action = QAction("Diagnostics", self)
+        diag_action.triggered.connect(self._open_diagnostics)
+        toolbar.addAction(diag_action)
+        run_action = QAction("Run MODFLOW", self)
+        run_action.triggered.connect(self._run_modflow)
+        toolbar.addAction(run_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
@@ -594,6 +606,77 @@ class MainWindow(QMainWindow):
                 plot.disable_picking()
             except (AttributeError, RuntimeError):
                 pass
+
+    def _open_diagnostics(self):
+        from .diagnostics_dialog import DiagnosticsDialog
+        source=self.source_args or {}
+        project=source.get("modflow") or source.get("pmwin") or ""
+        time=self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim if self.pump is not None else None
+        pmwin=bool(source.get("pmwin"))
+        if not project and self.pump is not None:
+            from pathlib import Path
+            files=[Path(f) for f in self.pump.metadata.source_files]
+            dis=next((f for f in files if f.name.lower()=='discret.dat'),None)
+            nam=next((f for f in files if f.suffix.lower()=='.nam'),None)
+            if dis is not None: project=str(dis.parent); pmwin=True
+            elif nam is not None: project=str(nam)
+        dialog=DiagnosticsDialog(self,project=project,pmwin=pmwin,layer=self.state.primary_layer+1,time=time)
+        dialog.exec(); dialog.deleteLater()
+
+    def _run_modflow(self):
+        from .run_dialog import RunDialog
+        source = self.source_args or {}
+        project = source.get("modflow") or source.get("pmwin") or ""
+        dialog = RunDialog(self, project=project, pmwin=bool(source.get("pmwin")))
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _open_report(self):
+        from .report_dialog import ReportDialog
+        source = self.source_args or {}
+        project = source.get("modflow") or source.get("pmwin") or ""
+        pmwin = bool(source.get("pmwin")); time = None
+        if self.pump is not None:
+            time = self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim
+            if not project:
+                from pathlib import Path
+                files = [Path(f) for f in self.pump.metadata.source_files]
+                dis = next((f for f in files if f.name.lower() == 'discret.dat'), None)
+                nam = next((f for f in files if f.suffix.lower() == '.nam'), None)
+                if dis is not None: project = str(dis.parent); pmwin = True
+                elif nam is not None: project = str(nam)
+        dialog = ReportDialog(self, project=project, pmwin=pmwin, baseline=source.get("baseline") or "", layer=self.state.primary_layer+1, time=time)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _open_gis(self):
+        from .gis_dialog import GISDialog
+        source = self.source_args or {}
+        project = source.get('modflow') or source.get('pmwin') or ''
+        pmwin = bool(source.get('pmwin'))
+        kind = self.state.data_mode
+        component = ''
+        time = None
+        if self.pump is not None:
+            md = self.pump.metadata
+            if getattr(md, 'quantity', '') == 'concentration':
+                kind = 'concentration'
+                component = getattr(md, 'transport_component_id', '')
+            if not project:
+                from pathlib import Path
+                files = [Path(f) for f in md.source_files]
+                nam = next((f for f in files if f.name.lower() == 'mfsim.nam'), None)
+                dis = next((f for f in files if f.name.lower() == 'discret.dat'), None)
+                if nam is not None:
+                    project = str(nam)
+                elif dis is not None:
+                    project = str(dis.parent); pmwin = True
+            time = self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim
+        if kind not in ('head', 'drawdown', 'concentration'):
+            kind = 'head'
+        dialog = GISDialog(self, project=project, pmwin=pmwin, baseline=(source.get('baseline') or '') if kind == 'drawdown' else '', kind=kind, component=component, layer=self.state.primary_layer+1, time=time)
+        dialog.exec()
+        dialog.deleteLater()
 
     def _open_modpath(self):
         from .modpath_dialog import ModpathDialog

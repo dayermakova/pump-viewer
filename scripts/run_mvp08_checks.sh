@@ -2,7 +2,7 @@
 set -euo pipefail
 export PV_MF6_EXE="${PV_MF6_EXE:-$(command -v mf6)}"
 test -x "$PV_MF6_EXE"
-export QT_QPA_PLATFORM=offscreen
+export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pv-mvp08.XXXXXXXX")"
 printf 'MVP-08 evidence: %s\n' "$WORK"
 "$PV_MF6_EXE" -v
@@ -25,5 +25,5 @@ for ext in ('npy','csv'):
 print('PASS: 2 PNG + 2 JSON + 6 CSV; zone 1 -> 2 = 1 m3/day; both zones close')
 PY
 python -m pytest -q tests/io/budget/test_mvp08_zonebudget.py tests/ui/test_mvp08_gui.py -rs | tee "$WORK/pytest-zonebudget.log"
-python -m pytest -q -rs | tee "$WORK/pytest-full.log"
+if [[ ${PV_MVP08_SKIP_FULL:-0} != 1 ]]; then python -m pytest -q -rs | tee "$WORK/pytest-full.log"; fi
 printf 'All checks finished. Evidence: %s\n' "$WORK"

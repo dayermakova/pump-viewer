@@ -5,9 +5,7 @@ supported PMWIN, MODFLOW-2005/NWT and MODFLOW 6 GWF/DIS outputs and provides 2D 
 vertical sections, head/drawdown inspection, selected-cell values and supported
 budget/particle workflows.
 
-Pump Viewer does not run or replace MODFLOW, MT3DMS or a deformation solver. It
-reads model results that those programs have already produced and does not modify
-the source model files.
+Pump Viewer reads existing results and can launch an independently installed, trusted MODFLOW 6 or MODFLOW-2005 executable in a separate working copy. It does not replace a numerical solver, bundle solver binaries, or modify source model files.
 
 > **Beta software.** Validate results independently. Do not use this release as
 > the sole basis for safety-critical, regulatory or production decisions.
@@ -24,9 +22,9 @@ launch. Do not describe this build as notarized.
 
 ## MODFLOW 6 (new in 0.10.0 beta)
 
-Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. DISU, ATS, other coupled models/advanced GWF packages and MF6 particles are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. Coupled GWF/GWT and convex DISV grids are supported within the documented limits. DISU, ATS, arbitrary coupled models and MF6 PRT are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
 
-**DISV (MVP-09 local candidate):** use Open MF6 DISV or `pump-viewer disv --modflow MODEL/mfsim.nam --gui`. Native convex polygons, GRB validation, saved heads/drawdown/GWT, line sections, point probe, scenario comparison, calibration and zonal rates. See [MF6_MVP_09.md](MF6_MVP_09.md). The structured viewer is unchanged.
+**DISV (MVP-09):** use Open MF6 DISV or `pump-viewer disv --modflow MODEL/mfsim.nam --gui`. Native convex polygons, GRB validation, saved heads/drawdown/GWT, line sections, point probe, scenario comparison, calibration and zonal rates. See [MF6_MVP_09.md](MF6_MVP_09.md). The structured viewer is unchanged.
 
 ## Main capabilities
 
@@ -57,7 +55,7 @@ Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /
    verify the supported-format matrix.
 8. **Particle tracking:** trajectories are calculated in a frozen flow field at
    one reference time. This is not transient particle tracking in a
-   time-varying velocity field and is not MODPATH.
+   time-varying velocity field and is not MODPATH. A separate MODPATH 7 viewer imports externally calculated tracks.
 9. **Linux UI tests:** 11 UI tests require a GLX display and fail in Linux
    environments without GLX. This is a headless test-environment limitation;
    Linux is not a supported packaged desktop target.
@@ -97,7 +95,7 @@ respective licenses; see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
 
 ### MF6 GWT (MVP-04, candidate)
 
-One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. MVP-05 solver, concentration exports and direct Mac GUI startup passed in reported acceptance; a full-suite linked-window teardown regression is addressed by MVP-06 and awaits verification. [MVP-04 instructions](MF6_MVP_04.md).
+One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. MVP-05 concentration exports and direct Mac GUI startup passed; linked-window teardown was fixed in MVP-06 and accepted in subsequent full-suite runs. [MVP-04 instructions](MF6_MVP_04.md).
 
 ### MF6 scenario comparison (MVP-06, local candidate)
 
@@ -114,3 +112,29 @@ Read ASCII MODPATH 7 outputs; inspect trajectories in 2D and interactive 3D, sel
 ### Large-model development (MVP-11)
 
 Indexed layer reads, bounded result caches, background DISV view preparation, display-only 3D LOD and synthetic benchmarks are documented in [MF6_MVP_11.md](MF6_MVP_11.md).
+
+### Contours and GIS (local MVP-12)
+
+Head, drawdown and concentration contours for DIS, DISV and PMWIN; georeferenced vector exports and optional Shapefile/GeoTIFF. Use `pump-viewer contours`, `pump-viewer gis-export`, or the Contours / GIS window. See [MVP-12](MF6_MVP_12.md) for optional dependencies and limitations. `pump-viewer benchmark --pmwin PROJECT` compares the original and mapped readers.
+
+### Engineering PDF reports (local MVP-13)
+
+Generate head contour maps, explicit-baseline drawdown, a section, saved head
+series, domain and zonal budgets, and independent-observation calibration in
+one PDF. Use `pump-viewer report --help` or the PDF Report button. No new
+mandatory dependencies. Missing optional inputs are listed in the report;
+requested invalid inputs fail instead of being silently replaced. See
+[MF6_MVP_13.md](MF6_MVP_13.md). MVP-12.1 normalizes FloPy structured CRS
+records and restores native same-CRS GeoJSON overlays without pyproj.
+
+### Local solver runner (MVP-14)
+
+`pump-viewer run --modflow model/mfsim.nam --exe mf6` runs a self-contained model in an independent copy. Use `--gui` for the live log, convergence chart and cancellation; `--open` opens fresh results from CLI. MODFLOW-2005 name files are supported; PMWIN results alone cannot be recalculated without runnable exported inputs. Solvers are installed separately. See [MF6_MVP_14.md](MF6_MVP_14.md) for restrictions and acceptance checks.
+
+### Model diagnostics (MVP-15)
+
+`pump-viewer diagnose` screens saved heads, dry/no-flow markers, horizontal gradients, elevation flags, budget discrepancies and solver diagnostics. Diagnostics are also available in the GUI and PDF reports. Thresholds are screening aids, not automatic model validity judgments.
+
+### Candidate acceptance (MVP-16)
+
+This is an unpublished local candidate. Linux and macOS source acceptance, native macOS app build and frozen import/window smoke are described in [MF6_MVP_16.md](MF6_MVP_16.md). Optional solver/GIS checks are reported separately; absence is not evidence of a successful real solver run. No binary redistribution until separate licensing and release gates are complete.

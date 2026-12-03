@@ -2,6 +2,8 @@
 # Run from repository root: python -m PyInstaller --noconfirm build/pump_viewer.spec
 from pathlib import Path
 import sys
+import os
+import importlib.util
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
@@ -44,6 +46,20 @@ hiddenimports = [
     "flopy",
 ]
 
+# Explicit candidate modules, including dynamic CLI imports and Qt dialogs.
+hiddenimports += ["pump_viewer.release_smoke", "matplotlib.backends.backend_pdf",
+                  "matplotlib.backends.backend_qtagg"]
+# Pure application modules only; do not broaden the Qt collection policy.
+hiddenimports += ["pump_viewer." + ".".join(p.relative_to(ROOT / "src" / "pump_viewer").with_suffix("").parts)
+                  for p in (ROOT / "src" / "pump_viewer").rglob("*.py")
+                  if p.name not in ("__init__.py", "__main__.py")]
+if os.environ.get("PV_BUILD_GIS") == "1":
+    for package in ("shapefile", "pyproj", "rasterio"):
+        if importlib.util.find_spec(package) is None:
+            raise SystemExit(f"PV_BUILD_GIS=1 requires {package}")
+        hiddenimports.append(package)
+    hiddenimports += collect_submodules("rasterio", on_error="warn once")
+
 # Avoid collect_all("PySide6") and collecting the entire Qt wheel as data/binaries.
 # On macOS that packages framework symlinks as both DATA and BINARY, leading
 # to FileExistsError on Qt3DAnimation.framework/Resources during COLLECT.
@@ -78,7 +94,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[str(ROOT / "build" / "runtime_hook.py")],
-    excludes=["tkinter", "test", "tests",
+    excludes=([] if os.environ.get("PV_BUILD_GIS") == "1" else ["shapefile", "pyproj", "rasterio"]) + ["tkinter", "test", "tests",
               "PySide6.QtDataVisualization", "PySide6.QtVirtualKeyboard",
               "PySide6.QtVirtualKeyboardQml", "PySide6.QtCharts", "readline",
               "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.QtWebEngineCore",

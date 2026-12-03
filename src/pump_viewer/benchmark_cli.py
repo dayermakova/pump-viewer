@@ -67,16 +67,33 @@ def rss_mib():
     return x/(2**20 if sys.platform=='darwin' else 1024)
 
 
-def run_case(root,shape,steps,cache_mib=32,require_flopy=False):
+def rss_snapshot(label):
+    current=None
+    try:
+        if sys.platform.startswith('linux'):
+            with open('/proc/self/status',encoding='utf-8') as f:
+                current=next(float(line.split()[1])/1024 for line in f if line.startswith('VmRSS:'))
+        else:
+            current=float(subprocess.check_output(['ps','-o','rss=','-p',str(os.getpid())],text=True).strip())/1024
+    except (OSError,ValueError,StopIteration,subprocess.SubprocessError): pass
+    return dict(stage=label,current_rss_mib=current,peak_rss_mib=rss_mib())
+
+
+def run_case(root,shape,steps,cache_mib=32,require_flopy=False,without_flopy=False):
+    rss_stages=[rss_snapshot("before reader imports")]
     from pump_viewer.io.modflow.mf6_adapter import MF6HeadSource
     from pump_viewer.io.budget.reader import CellByCellBudgetSource
     from pump_viewer.io.budget.mf6 import MF6BudgetSource
-    try: import flopy  # load dependency before measured indexing
-    except ImportError:
-        if require_flopy: raise
-        flopy=None
+    rss_stages.append(rss_snapshot("before FloPy import"))
+    flopy=None
+    if not without_flopy:
+        try: import flopy  # load dependency before measured indexing
+        except ImportError:
+            if require_flopy: raise
+    rss_stages.append(rss_snapshot("after FloPy import"))
     root=Path(root); count=math.prod(shape); layer=shape[0]//2; n=math.prod(shape[1:]); cap=int(cache_mib*2**20)
     write_fixture(root,shape,steps)
+    rss_stages.append(rss_snapshot("after fixture generation"))
     paths=[root/'heads.hds',root/'solute.ucn',root/'budget.cbc']
     times={(i,0):float(i+1) for i in range(steps)}; deltas={key:1. for key in times}
     layer_times=[]; frame_times=[]; cbc_times=[]; mf6_times=[]; gross_times=[]
@@ -87,6 +104,7 @@ def run_case(root,shape,steps,cache_mib=32,require_flopy=False):
         mf6=MF6BudgetSource(paths[2],shape,times,deltas) if flopy else None
         if mf6: stack.callback(mf6.close)
         open_s=perf_counter()-start
+        rss_stages.append(rss_snapshot("after reader indexing"))
         assert all(s.disk_reads==0 and s.cache.bytes==0 for s in sources)
         # Measure a cold (at reader-cache level) plane, then verify every saved frame.
         for i in range(steps):
@@ -108,9 +126,11 @@ def run_case(root,shape,steps,cache_mib=32,require_flopy=False):
                 # Independent FloPy eager record validates offset interpretation too.
                 np.testing.assert_array_equal(mf6._file.get_data(idx=i)[0],reference)
             del reference
+        rss_stages.append(rss_snapshot("after paired data checks"))
         cache_peak=[src.cache.peak for src in sources]
         disk_bytes=[src.disk_bytes for src in sources]
         assert all(v<=cap for v in cache_peak)
+    rss_stages.append(rss_snapshot("after closing binary sources"))
     # Separate 2D broad-phase index benchmark (number of polygons = cells per layer).
     from pump_viewer.io.modflow.spatial import PolygonIndex
     x,y=np.meshgrid(np.arange(shape[2],dtype=float),np.arange(shape[1],dtype=float))
@@ -121,12 +141,13 @@ def run_case(root,shape,steps,cache_mib=32,require_flopy=False):
     assert candidates==[int(q[1])*shape[2]+int(q[0])]
     a=np.array([0.,.5]); b=np.array([float(shape[2]),.5]); t=perf_counter(); section=index.segment(a,b); spatial_section_s=perf_counter()-t
     assert section==list(range(shape[2]))
+    rss_stages.append(rss_snapshot("after polygon index"))
     p95=lambda v: float(np.percentile(v,95)) if v else None
     metrics=dict(open_s=open_s,layer_p95_s=p95(layer_times),frame_p95_s=p95(frame_times),cbc_layer_p95_s=max(p95(cbc_times),p95(mf6_times) or 0.),peak_rss_mib=rss_mib())
     targets=TARGETS.get(count,{})
     return dict(cells=count,shape=list(shape),steps=steps,cache_limit_mib_per_source=cache_mib,
                 cache_peak_bytes=cache_peak,disk_payload_bytes=disk_bytes,files_bytes=sum(p.stat().st_size for p in paths),
-                numeric_exact=True,mf6_cbc_verified=mf6 is not None,classic_cbc_layer_p95_s=p95(cbc_times),mf6_cbc_layer_p95_s=p95(mf6_times),mf6_cbc_gross_p95_s=p95(gross_times),
+                numeric_exact=True,rss_stages=rss_stages,mf6_cbc_verified=mf6 is not None,classic_cbc_layer_p95_s=p95(cbc_times),mf6_cbc_layer_p95_s=p95(mf6_times),mf6_cbc_gross_p95_s=p95(gross_times),
                 spatial=dict(polygons=n,build_s=spatial_build_s,point_s=spatial_point_s,section_s=spatial_section_s,point_candidates=len(candidates),section_candidates=len(section)),
                 metrics=metrics,targets=targets,threshold_pass=all(metrics[k]<=v for k,v in targets.items()),
                 scope='synthetic binary IO and AABB index, warm OS page cache; peak process RSS includes fixture generation, references and imports; excludes GUI/VTK and full FloPy simulation loading')
@@ -135,13 +156,27 @@ def run_case(root,shape,steps,cache_mib=32,require_flopy=False):
 def main(argv=None):
     p=argparse.ArgumentParser(prog='pump-viewer benchmark')
     p.add_argument('--sizes',nargs='+',type=int,choices=list(SHAPES),default=list(SHAPES)); p.add_argument('--steps',type=int,default=8)
-    p.add_argument('--cache-mib',type=float,default=32.); p.add_argument('--output',type=Path); p.add_argument('--strict',action='store_true'); p.add_argument('--require-flopy',action='store_true')
+    p.add_argument('--cache-mib',type=float,default=32.); p.add_argument('--output',type=Path); p.add_argument('--strict',action='store_true'); p.add_argument('--require-flopy',action='store_true'); p.add_argument('--without-flopy',action='store_true',help='Omit FloPy CBC comparison for RSS isolation only')
+    p.add_argument('--pmwin',type=Path,help='Real PMWIN directory (discret.dat, heads.dat, budget.dat)')
+    p.add_argument('--heads',type=Path); p.add_argument('--budget',type=Path); p.add_argument('--shape',nargs=3,type=int,metavar=('NLAY','NROW','NCOL'))
+    p.add_argument('--layer',type=int,help='1-based layer for real classic CBC/head layer checks'); p.add_argument('--max-states',type=int,help='Sample real states instead of checking all')
+    p.add_argument('--cbc-layer-only',action='store_true',help='Verify only selected CBC layer (default: all layers)')
     p.add_argument('--worker',type=int,choices=list(SHAPES),help=argparse.SUPPRESS)
     a=p.parse_args(argv)
     if a.steps<2 or not math.isfinite(a.cache_mib) or a.cache_mib<0: p.error('steps >= 2 and finite nonnegative cache size required')
+    if a.require_flopy and a.without_flopy: p.error('Choose --require-flopy or --without-flopy')
+    if a.pmwin or a.heads or a.budget or a.shape:
+        from .benchmark_pmwin import compare_readers
+        try:
+            data=compare_readers(project=a.pmwin,heads=a.heads,budget=a.budget,shape=a.shape,layer=a.layer,cache_mib=a.cache_mib,max_states=a.max_states,cbc_layer_only=a.cbc_layer_only)
+            raw=json.dumps(data,indent=2,allow_nan=False)+'\n'
+            if a.output: a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(raw,encoding='utf-8')
+            print(raw,end=''); return 0
+        except Exception as exc:
+            print(f'Classic benchmark error: {exc}',file=sys.stderr); return 2
     if a.worker:
         with tempfile.TemporaryDirectory(prefix='pv-benchmark-') as tmp:
-            result=run_case(tmp,SHAPES[a.worker],a.steps,a.cache_mib,a.require_flopy)
+            result=run_case(tmp,SHAPES[a.worker],a.steps,a.cache_mib,a.require_flopy,a.without_flopy)
         print(json.dumps(result,allow_nan=False)); return 0
     reports=[]
     for size in a.sizes:
@@ -149,6 +184,7 @@ def main(argv=None):
         prefix=[sys.executable,'benchmark'] if getattr(sys,'frozen',False) else [sys.executable,'-m','pump_viewer.benchmark_cli']
         cmd=prefix+['--worker',str(size),'--steps',str(a.steps),'--cache-mib',str(a.cache_mib)]
         if a.require_flopy: cmd.append('--require-flopy')
+        if a.without_flopy: cmd.append('--without-flopy')
         result=subprocess.run(cmd,capture_output=True,text=True)
         if result.returncode:
             print(result.stdout,file=sys.stderr); print(result.stderr,file=sys.stderr); return 2

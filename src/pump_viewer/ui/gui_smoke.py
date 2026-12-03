@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 
-def run(app, window, report_path, *, timeout=180.0, export_cancel=True):
+def run(app, window, report_path, *, timeout=180.0, export_cancel=True, extra_dialogs=False):
     from PySide6.QtCore import QTimer
     from PySide6.QtGui import QGuiApplication
     from pump_viewer import __version__
@@ -64,6 +64,20 @@ def run(app, window, report_path, *, timeout=180.0, export_cancel=True):
                  window=[window.width(), window.height()], screenshot=shot.name,
                  time_index=int(window.bundle.time_index), title=window.windowTitle())
             step('about_version', __version__ in window.about_text())
+            if extra_dialogs:
+                state['phase']='dialogs'  # prevent reentrant polling while showing child
+                dialog = None
+                try:
+                    from .animation_export_dialog import AnimationExportDialog
+                    dialog = AnimationExportDialog(window, window.animation_panel, probe=False)
+                    dialog.show(); app.processEvents()
+                    screenshot = report_path.with_name(report_path.stem + '-animation.png')
+                    step('animation_dialog', dialog.isVisible() and dialog.grab().save(str(screenshot)), screenshot=screenshot.name)
+                except Exception as exc:
+                    step('animation_dialog', False, error=repr(exc))
+                finally:
+                    if dialog is not None:
+                        dialog.close(); dialog.deleteLater()
             if not export_cancel:
                 return finish()
             start_export()

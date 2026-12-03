@@ -67,6 +67,10 @@ class DisvDialog(QDialog):
         if getattr(a,'observations',None): self.view.setCurrentText('Calibration map')
         self.controls=controls
         self.refresh_button=QPushButton('Refresh / open selected view'); self.refresh_button.clicked.connect(self.refresh); layout.addWidget(self.refresh_button)
+        self.gis_button=QPushButton('Contours / GIS'); self.gis_button.clicked.connect(self.open_gis); layout.addWidget(self.gis_button)
+        self.report_button=QPushButton('PDF Report'); self.report_button.clicked.connect(self.open_report); layout.addWidget(self.report_button)
+        self.diag_button=QPushButton('Diagnostics'); self.diag_button.clicked.connect(self.open_diagnostics); layout.addWidget(self.diag_button)
+        self.run_button=QPushButton('Run MODFLOW'); self.run_button.clicked.connect(self.open_run); layout.addWidget(self.run_button)
         self.reload_button=QPushButton('Reload model from disk'); self.reload_button.clicked.connect(self.reload); layout.addWidget(self.reload_button)
         self.cancel_button=QPushButton('Cancel'); self.cancel_button.setEnabled(False); self.cancel_button.clicked.connect(self.cancel); layout.addWidget(self.cancel_button)
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); layout.addWidget(self.progress)
@@ -75,6 +79,31 @@ class DisvDialog(QDialog):
         self.image=FitImage(); self.splitter.addWidget(self.image)
         self.splitter.setStretchFactor(0,0); self.splitter.setStretchFactor(1,1)
         self.splitter.setSizes([320,730]); self.splitter.setChildrenCollapsible(False)
+    def open_diagnostics(self):
+        from .diagnostics_dialog import DiagnosticsDialog
+        try:
+            dialog=DiagnosticsDialog(self,project=self.project.text(),disv=True,layer=self.layer.value(),time=float(self.time.text()) if self.time.text().strip() else None); dialog.exec(); dialog.deleteLater()
+        except Exception as e: self.summary.setText("Diagnostics error: "+str(e))
+
+    def open_run(self):
+        from .run_dialog import RunDialog
+        dialog=RunDialog(self,project=self.project.text()); dialog.exec(); dialog.deleteLater()
+
+    def open_report(self):
+        from .report_dialog import ReportDialog
+        try:
+            a=SimpleNamespace(modflow=self.project.text(),pmwin=None,disv=True,baseline=self.base.text() or None,baseline_time=float(self.base_time.text()) if self.base_time.text().strip() else None,layer=self.layer.value(),totim=float(self.time.text()) if self.time.text().strip() else None,zones=self.zones.text(),observations=self.obs.text(),obs_output=self.obsout.text(),site=self.site.text(),section_line=[float(x) for x in self.line.text().split()])
+            dialog=ReportDialog(self,args=a); dialog.exec(); dialog.deleteLater()
+        except Exception as e: self.summary.setText('Report error: '+str(e))
+
+    def open_gis(self):
+        from .gis_dialog import GISDialog
+        from types import SimpleNamespace
+        try:
+            a=SimpleNamespace(modflow=self.project.text(),pmwin=None,disv=True,kind=self.kind.currentText(),layer=self.layer.value(),totim=float(self.time.text()) if self.time.text().strip() else None,baseline=self.base.text() or None,baseline_time=float(self.base_time.text()) if self.base_time.text().strip() else None,component=self.component.text() or None)
+            dialog=GISDialog(self,args=a); dialog.exec(); dialog.deleteLater()
+        except Exception as e: self.summary.setText('GIS error: '+str(e))
+
     def refresh(self):
         if self._job is not None: return
         self.image.clear(); self.summary.setText('Loading…')

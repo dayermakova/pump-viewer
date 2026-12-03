@@ -123,6 +123,8 @@ def package_grid(model):
     mg=model.modelgrid; n=int(_mfdata(dis,'ncpl')); l=int(_mfdata(dis,'nlay'))
     raw=dis.idomain.array; domain=np.ones((l,n),int) if raw is None else np.asarray(raw).reshape(l,n)
     g=Grid(tuple(mg.get_cell_vertices(i) for i in range(n)),np.column_stack((mg.xcellcenters,mg.ycellcenters)),dis.top.array,np.asarray(dis.botm.array).reshape(l,n),domain,(float(mg.xoffset),float(mg.yoffset),float(mg.angrot)))
+    from pump_viewer.io.gis.source import package_crs
+    g.crs=package_crs(dis,mg)
     return dis,g
 
 
@@ -159,14 +161,18 @@ class Project:
             from flopy.mf6.utils import MfGrdFile
             checkpoint("Checking binary grid…")
             self.binary=MfGrdFile(str(self.grb)); validate_grb(self.grid,self.binary)
-            self.grid.crs=getattr(self.binary,'crs',None)
+            from pump_viewer.io.gis.source import crs_text
+            self.grid.crs=self.grid.crs or crs_text(getattr(self.binary,'crs',None))
             oc=model.get_package('OC'); self.cbc=_output(oc,'budget_filerecord',directory,False)
             checkpoint("Indexing saved heads and concentration…")
             self.head=self._source(_output(oc,'head_filerecord',directory,True),'HEAD')
             self.concentration=None; self.component=None; self.transport_warning=None
             if transport is not None:
                 try:
-                    _,tg=package_grid(transport); self.grid.compatible(tg,mask=True)
+                    _,tg=package_grid(transport)
+                    # GWT may omit CRS even when its matching GWF defines it.
+                    if tg.crs is None: tg.crs=self.grid.crs
+                    self.grid.compatible(tg,mask=True)
                     ucn=_output(transport.get_package('OC'),'concentration_filerecord',Path(transport.model_ws),True)
                     self.concentration=self._source(ucn,'CONCENTRATION'); self.component=transport.name
                 except Cancelled: raise

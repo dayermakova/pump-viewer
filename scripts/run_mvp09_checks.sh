@@ -2,7 +2,7 @@
 set -euo pipefail
 export PV_MF6_EXE="${PV_MF6_EXE:-$(command -v mf6)}"
 test -x "$PV_MF6_EXE"
-export QT_QPA_PLATFORM=offscreen
+export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pv-mvp09.XXXXXXXX")"
 printf 'MVP-09 evidence: %s\n' "$WORK"
 "$PV_MF6_EXE" -v
@@ -11,7 +11,7 @@ A="$WORK/models/a/mfsim.nam"; B="$WORK/models/b/mfsim.nam"; R="$WORK/models/refi
 mkdir -p "$WORK/exports"
 O="$WORK/exports"
 three=(); if [[ "${PV_DISV_SKIP_3D:-0}" != 1 ]]; then three=(--export-3d "$O/head-3d.png"); else echo 'WARNING: 3D rendering explicitly skipped; not full graphical acceptance'; fi
-pump-viewer disv --modflow "$A" --totim 1 --probe 10 .5 --export-map "$O/head.png" --section-line 0 .5 40 .5 --export-section "$O/section.png" "${three[@]}" | tee "$WORK/head.log"
+pump-viewer disv --modflow "$A" --totim 1 --probe 10 .5 --export-map "$O/head.png" --section-line 0 .5 40 .5 --export-section "$O/section.png" ${three[@]+"${three[@]}"} | tee "$WORK/head.log"
 pump-viewer disv --modflow "$A" --kind concentration --component solute --totim 1 --export-map "$O/concentration.png" | tee "$WORK/concentration.log"
 pump-viewer disv --modflow "$B" --kind drawdown --baseline "$A" --totim 1 --export-map "$O/drawdown.png" | tee "$WORK/drawdown.log"
 pump-viewer compare --disv --a "$A" --b "$B" --kind head --totim 1 --export-map "$O/delta-head.png" | tee "$WORK/delta-head.log"
@@ -47,5 +47,5 @@ for f in cs:
 print(f'PASS: {len(images)} PNG + {len(js)} JSON + {len(cs)} CSV; analytic DISV head/GWT/zone/calibration, refinement and masking')
 PY
 python -m pytest -q tests/io/disv tests/ui/test_mvp09_gui.py -rs | tee "$WORK/pytest-disv.log"
-python -m pytest -q -rs | tee "$WORK/pytest-full.log"
+if [[ ${PV_MVP09_SKIP_FULL:-0} != 1 ]]; then python -m pytest -q -rs | tee "$WORK/pytest-full.log"; fi
 printf 'All checks finished. Evidence: %s\n' "$WORK"

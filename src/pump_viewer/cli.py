@@ -107,6 +107,21 @@ def _batch_section(args, contour_step, *, dataset=None):
 
 def main(argv=None):
     actual = list(sys.argv[1:] if argv is None else argv)
+    if actual and actual[0] == "release-smoke":
+        from .release_smoke import main as smoke_main
+        return smoke_main(actual[1:])
+    if actual and actual[0] == "diagnose":
+        from .diagnose_cli import main as diagnose_main
+        return diagnose_main(actual[1:])
+    if actual and actual[0] == "run":
+        from .run_cli import main as run_main
+        return run_main(actual[1:])
+    if actual and actual[0] == "report":
+        from .report_cli import main as report_main
+        return report_main(actual[1:])
+    if actual and actual[0] in ("contours", "gis-export"):
+        from .gis_cli import main as gis_main
+        return gis_main(actual[1:], command=actual[0])
     if actual and actual[0] == "benchmark":
         from .benchmark_cli import main as benchmark_main
         return benchmark_main(actual[1:])
@@ -125,7 +140,7 @@ def main(argv=None):
     if actual and actual[0] == "compare":
         from .comparison_cli import main as compare_main
         return compare_main(actual[1:])
-    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget, disv, modpath, benchmark (each supports --help).")
+    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget, disv, modpath, benchmark, contours, gis-export, report, run, diagnose, release-smoke (each supports --help).")
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
     parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')
@@ -207,6 +222,7 @@ def main(argv=None):
                         help='Platform smoke test: open the main window with the model, screenshot, run and '
                              'cancel one background export, close; report to JSON (exit 0 = all passed)')
     parser.add_argument('--gui-smoke-no-export', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--gui-smoke-dialogs', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.mode == 'concentration':
         if args.data not in (None, 'concentration'):
@@ -404,7 +420,7 @@ def main(argv=None):
             window = MainWindow()
         if args.gui_smoke:
             from .ui.gui_smoke import run as run_gui_smoke
-            return run_gui_smoke(app, window, args.gui_smoke, export_cancel=not args.gui_smoke_no_export)
+            return run_gui_smoke(app, window, args.gui_smoke, export_cancel=not args.gui_smoke_no_export, extra_dialogs=args.gui_smoke_dialogs)
         if not exporting:
             window.show()
             return app.exec()

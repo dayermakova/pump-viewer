@@ -3,7 +3,7 @@
 set -euo pipefail
 export PV_MF6_EXE="${PV_MF6_EXE:-$(command -v mf6)}"
 test -x "$PV_MF6_EXE"
-export QT_QPA_PLATFORM=offscreen
+export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pv-mvp06.XXXXXXXX")"
 D="$WORK/models"
 OUT="$WORK/maps"
@@ -31,5 +31,5 @@ print('PASS: three comparison PNGs + three JSONs, masks, sign and zero-centered 
 PY
 python -m pytest -q tests/io/mf6 -rs | tee "$WORK/pytest-mf6.log"
 python -m pytest -q tests/ui/test_mvp06_gui.py tests/ui/test_v1_stage4.py::test_closed_concentration_window_is_released -rs | tee "$WORK/pytest-gui.log"
-python -m pytest -q -rs | tee "$WORK/pytest-full.log"
+if [[ ${PV_MVP06_SKIP_FULL:-0} != 1 ]]; then python -m pytest -q -rs | tee "$WORK/pytest-full.log"; fi
 printf 'All checks finished. Evidence: %s\n' "$WORK"

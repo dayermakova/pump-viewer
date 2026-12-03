@@ -1,5 +1,6 @@
 """MVP-05: CLI transport dispatch, independent TOTIM and actual PNG/JSON exports."""
 import json
+import sys
 import struct
 from types import SimpleNamespace as NS
 
@@ -116,9 +117,12 @@ def test_render_window_size(plot, expected):
 def test_real_spatial_png_and_sidecars(plume, tmp_path, monkeypatch, request, time, index):
     pytest.importorskip('PySide6')
     pytest.importorskip('pyvista')
-    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
     pytest.importorskip('pytestqt')
-    request.getfixturevalue('qapp')  # keep one QApplication alive across parameterized renders
+    # The session QApplication is shared with later GUI tests. Its platform
+    # cannot be changed by restoring an environment variable after creation.
+    app = request.getfixturevalue('qapp')
+    if sys.platform == 'darwin':
+        assert app.platformName() == 'cocoa', 'Run macOS GUI tests with QT_QPA_PLATFORM=cocoa'
     out = tmp_path / f't{time}'
     files = [out / f'{kind}.png' for kind in ('map', 'block', 'section')]
     assert main(command(tmp_path) + ['--totim', str(time), '--layer', '1',

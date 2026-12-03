@@ -138,7 +138,8 @@ class MF6Adapter:
             # IDOMAIN=-1 is a pass-through cell, NOT a constant head (IBOUND=-1).
             ibound = (domain > 0).astype(np.int32)
             mg = model.modelgrid
-            transform = GridTransform(grid, x_origin=float(mg.xoffset), y_origin=float(mg.yoffset), rotation_deg=float(mg.angrot))
+            from pump_viewer.io.gis.source import package_crs
+            transform = GridTransform(grid, x_origin=float(mg.xoffset), y_origin=float(mg.yoffset), rotation_deg=float(mg.angrot), crs=package_crs(dis, mg))
             oc = model.get_package('OC')
             if oc is None:
                 raise MF6Error('Missing OC package')

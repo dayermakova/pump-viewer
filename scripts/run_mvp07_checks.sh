@@ -2,7 +2,7 @@
 set -euo pipefail
 export PV_MF6_EXE="${PV_MF6_EXE:-$(command -v mf6)}"
 test -x "$PV_MF6_EXE"
-export QT_QPA_PLATFORM=offscreen
+export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pv-mvp07.XXXXXXXX")"
 printf 'MVP-07 evidence: %s\n' "$WORK"
 "$PV_MF6_EXE" -v
@@ -27,5 +27,5 @@ for case,n in [('twri',4),('transient',44)]:
 print('PASS: 6 PNG + 2 JSON + 2 CSV; known residuals and no excluded pairs')
 PY
 python -m pytest -q tests/io/observations/test_mvp07_calibration.py tests/ui/test_mvp07_gui.py -rs | tee "$WORK/pytest-calibration.log"
-python -m pytest -q -rs | tee "$WORK/pytest-full.log"
+if [[ ${PV_MVP07_SKIP_FULL:-0} != 1 ]]; then python -m pytest -q -rs | tee "$WORK/pytest-full.log"; fi
 printf 'All checks finished. Evidence: %s\n' "$WORK"

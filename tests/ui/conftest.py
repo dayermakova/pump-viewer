@@ -1,6 +1,7 @@
-"""Run with QT_QPA_PLATFORM=offscreen; PyVista renders offscreen."""
+"""Use native Cocoa on Mac, offscreen Qt on Linux; PyVista renders offscreen."""
 import os
-os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+import sys
+os.environ.setdefault('QT_QPA_PLATFORM','cocoa' if sys.platform == 'darwin' else 'offscreen')
 import pytest
 pytest.importorskip('pytestqt')
 pytest.importorskip('PySide6')
