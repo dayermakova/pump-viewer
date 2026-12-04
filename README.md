@@ -1,140 +1,108 @@
 # Pump Viewer 0.10.0 beta
 
-Pump Viewer is a desktop post-processor for groundwater-model results. It reads
-supported PMWIN, MODFLOW-2005/NWT and MODFLOW 6 GWF/DIS outputs and provides 2D maps, 3D layer views,
-vertical sections, head/drawdown inspection, selected-cell values and supported
-budget/particle workflows.
+Open-source desktop post-processing and visualization for groundwater models, developed by Daria Ermakova.
 
-Pump Viewer reads existing results and can launch an independently installed, trusted MODFLOW 6 or MODFLOW-2005 executable in a separate working copy. It does not replace a numerical solver, bundle solver binaries, or modify source model files.
+[Project website](https://dayermakova.github.io/pump-viewer/) · [Releases](https://github.com/dayermakova/pump-viewer/releases) · [Report an issue](https://github.com/dayermakova/pump-viewer/issues) · [Русский README](README.ru.md)
 
-> **Beta software.** Validate results independently. Do not use this release as
-> the sole basis for safety-critical, regulatory or production decisions.
+![Pump Viewer: mm4 head map and 3D model](docs/assets/screenshot-main.png)
 
-## Platform support
+Pump Viewer reads calculated PMWIN, supported MODFLOW-2005/NWT and MODFLOW 6 results. It provides visual inspection, engineering analysis and reporting without requiring a new simulation. An optional runner can launch a separately installed, trusted solver in an independent working copy; no solver is bundled.
 
-- **Supported:** macOS 26 or later, Apple Silicon (arm64).
-- **Not available:** Windows build.
-- Linux source/test workflows are not a released desktop build.
+**Source-only beta.** No prebuilt binary is distributed at this stage. Binary redistribution is pending separate LIC-02 licensing clearance. Validate numerical results independently before relying on them for engineering or regulatory decisions.
 
-The macOS app is ad-hoc signed. It does not have a Developer ID signature and
-has not been notarized by Apple. Gatekeeper may warn or block the app on first
-launch. Do not describe this build as notarized.
+## Features
 
-## MODFLOW 6 (new in 0.10.0 beta)
+| Workflow | Capabilities |
+| --- | --- |
+| Visualization | 2D maps, interactive PyVista 3D layer views, vertical sections, point probes, saved-time slider and playback |
+| Heads and transport | Head, drawdown relative to the first saved state or an independent baseline, supported MF6 GWT concentrations, experimental MT3DMS |
+| Model inspection | CBC/listing water budgets, saved-rate Zone Budget, well/drain flux-cell markers, dry/no-flow flags, horizontal gradients and solver diagnostics |
+| Calibration and comparison | Calculated observation series, independent measured-head CSV import, residuals, ME/MAE/RMSE/NRMSE, scatter and residual maps, matching-grid scenario differences |
+| Mapping and reporting | Labelled contours, native GeoJSON, optional Shapefile/GeoTIFF and reprojection, PDF reports, PNG exports |
+| Animation and particles | GIF, PNG sequences, MP4 with external FFmpeg, MODPATH 7 output import and sampled travel-time analysis |
+| Large models | Indexed HDS/UCN reads, bounded result caches, on-demand PMWIN CBC indexing, background preparation and display-only 3D LOD |
 
-Open a calculated `mfsim.nam` via **Open MODFLOW 6** or `pump-viewer --modflow /path/to/mfsim.nam`. Supports one structured GWF/DIS model, explicit metres, saved heads and whole-model CBC terms. Drawdown requires an explicit baseline. Coupled GWF/GWT and convex DISV grids are supported within the documented limits. DISU, ATS, arbitrary coupled models and MF6 PRT are not supported. Separate saved-rate zone budgets are available via Zone Budget (MVP-08). See [MF6 acceptance and limitations](MF6_MVP_01.md). Tested on TWRI and a small transient model with MF6 6.8.2 and FloPy 3.12.0.
+## Real-model verification
 
-**DISV (MVP-09):** use Open MF6 DISV or `pump-viewer disv --modflow MODEL/mfsim.nam --gui`. Native convex polygons, GRB validation, saved heads/drawdown/GWT, line sections, point probe, scenario comparison, calibration and zonal rates. See [MF6_MVP_09.md](MF6_MVP_09.md). The structured viewer is unchanged.
+Reported acceptance on mm4 (PMWIN/MODFLOW): 5 × 208 × 209 cells = 217,360 cells; 180 days and 180 saved steps.
 
-## Main capabilities
+| Check | Result |
+| --- | ---: |
+| Layer 1 head at TOTIM 180 | 149.21–160.60 m |
+| DRN OUT | 507.9385 m³/day |
+| Budget discrepancy | −0.03% |
+| Dry cells | 13 |
+| Time to populated map on Mac | ~23 s (previously ~290 s to ready data) |
+| Budget file | 1.1 GB, indexed on demand |
 
-- Head and drawdown (Δh) visualization for supported saved model time steps.
-- 2D map, 3D model block and vertical sections.
-- Selected-cell values and cell time series.
-- Water-budget inspection for supported CBC/listing inputs.
-- Frozen-field particle pathlines.
-- GIF and PNG-sequence export; MP4 export when external FFmpeg is installed.
-- Experimental MT3DMS concentration and deformation/compaction workflows.
+Reported source regression results: Linux without optional GIS libraries **735 passed / 27 skipped / 0 failed**; macOS **711 passed / 51 skipped / 0 failed**. These are project acceptance observations, not independent validation or performance guarantees. The mm4 input/result dataset is not included in this documentation package.
 
-## Known issues and beta limitations
+## Install from source (macOS and Linux)
 
-1. **Platform:** only macOS 26+ on Apple Silicon (arm64) is supported. No Windows
-   build is provided.
-2. **Gatekeeper:** the app is ad-hoc signed, without Developer ID signing or
-   Apple notarization. Gatekeeper warnings or launch blocks are possible.
-3. **FFmpeg:** FFmpeg is not bundled. MP4 export requires a separately installed
-   external FFmpeg executable with the H.264 `libx264` encoder. GIF and PNG
-   sequence export do not require FFmpeg.
-4. **PMWIN binary `.POR`:** the native binary PMWIN `.POR` format is not supported.
-5. **Observation/deformation formats:** some observation and deformation file
-   variants are not supported. Consult `SUPPORTED_FORMATS.md` before importing.
-6. **MT3DMS:** concentration support is experimental; validate against an
-   independent reference before relying on results.
-7. **Deformation:** compaction/subsidence workflows are experimental. Some
-   formatted IBS/SUB/SWT outputs and observation variants are not supported;
-   verify the supported-format matrix.
-8. **Particle tracking:** trajectories are calculated in a frozen flow field at
-   one reference time. This is not transient particle tracking in a
-   time-varying velocity field and is not MODPATH. A separate MODPATH 7 viewer imports externally calculated tracks.
-9. **Linux UI tests:** 11 UI tests require a GLX display and fail in Linux
-   environments without GLX. This is a headless test-environment limitation;
-   Linux is not a supported packaged desktop target.
-10. **PySide6 6.12.0 / SEC-01:** the project accepted the review outcome
-    `ACCEPT_6_12_0_CONDITIONAL`. This is a disclosed, conditionally accepted
-    risk, not a claim that the issue has been fixed. Review the project's
-    security record before deployment in sensitive environments.
-11. **Third-party licensing:** bundled Qt/PySide6, VTK and native libraries
-    retain their own licenses. The app's MIT license does not replace those
-    obligations. See `THIRD_PARTY_NOTICES`. Binary redistribution is subject
-    to completion of the Qt LGPL and native dependency clearance.
+Use Python 3.12+ (Python 3.13 was used in acceptance), Git, and a working graphical/OpenGL environment. The documented native desktop target is macOS 26+ on Apple Silicon. Linux source workflows have been tested; no packaged Linux or Windows binary is offered.
 
-## Installation
+```bash
+git clone https://github.com/dayermakova/pump-viewer.git
+cd pump-viewer
+git checkout v0.10.0-beta
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+pump-viewer
+```
 
-The initial 0.9.0 beta release was source-only. This 0.10.0 beta is a local candidate, not a published release. A distributable macOS binary will be provided only after
-its separate licensing and release checks are complete. Once available:
+Optional GIS libraries:
 
-1. Download the macOS arm64 beta asset from GitHub Releases.
-2. Open the DMG and move Pump Viewer to Applications.
-3. Expect a Gatekeeper warning because the app is not notarized. Only proceed
-   if you trust the source and have verified the release checksum.
+```bash
+python -m pip install '.[gis]'
+```
+
+For MP4 export, separately install FFmpeg with the H.264 `libx264` encoder; GIF and PNG sequences do not need it. Already calculated models do not require an installed MODFLOW executable.
+
+### Build a local macOS `.app` (Apple Silicon)
+
+From the activated arm64 Python environment:
+
+```bash
+python -m pip install -r build/requirements-build.txt
+python -m PyInstaller --noconfirm --clean build/pump_viewer.spec
+codesign --force --sign - --timestamp=none dist/PumpViewer.app
+codesign --verify --deep --strict dist/PumpViewer.app
+open dist/PumpViewer.app
+```
+
+The local build is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may restrict launch. This is a local source build, not a redistributable installer.
+
+## Quick start
+
+Open a calculated PMWIN folder from **File → Open PMWIN folder…** or drag the folder into the window. It should contain the supported grid, BAS and head result files (for example `discret.dat`, `bas.dat`, `heads.dat`). PMWIN opens at the latest saved step by default. Select a layer and quantity; use the time slider and Play. Under Analysis, open water budget, observations, contours, diagnostics or PDF Report. Use Export for images and video.
+
+```bash
+pump-viewer --pmwin /path/to/project
+pump-viewer --modflow /path/to/mfsim.nam
+pump-viewer disv --modflow /path/to/mfsim.nam --gui
+pump-viewer --help
+```
+
+For engineering drawdown from natural or pre-pumping conditions, supply independent reference heads via **File → Open PMWIN with reference heads…**. The first saved state is only a temporal reference. Measured heads may be imported as CSV with `id,layer,row,column,totim,observed` (one-based grid indices for DIS/PMWIN).
+
+## Known limitations
+
+- An empty “Opening model” progress dialog may remain after loading. This is a known cosmetic defect in the beta.
+- MF6 supports documented DIS and convex DISV configurations, with limited coupled GWF/GWT support. DISU, ATS, arbitrary coupled models and MF6 PRT are unsupported. See the format matrix.
+- PMWIN binary `.POR` and some observation/deformation variants are unsupported; MT3DMS and deformation are experimental. Calculated series are not measured heads. Zone Budget needs a user-defined zone array.
+- Relative drawdown, above-top head flags and diagnostic thresholds require hydrogeological interpretation. Frozen-field particle tracking is not transient tracking; separate MODPATH import provides sampled capture cells and isochrones, not continuous capture boundaries.
+- No inferred CRS for ungeoreferenced models. Reprojection, Shapefile and GeoTIFF require optional libraries. Native same-CRS GeoJSON is available without them.
+- PySide6 6.12.0 security review SEC-01 was conditionally accepted (`ACCEPT_6_12_0_CONDITIONAL`), not represented as a fix. Review the security record before sensitive deployment.
+- No Windows build; Linux GUI requires a working graphics context. Third-party licensing and binary redistribution clearance remain separate from the MIT license.
 
 ## Documentation
 
-- [User guide](USER_GUIDE.md)
-- [CLI reference](CLI_REFERENCE.md)
-- [Supported formats](SUPPORTED_FORMATS.md)
-- [Scientific assumptions](SCIENTIFIC_ASSUMPTIONS.md)
-- [Known limitations](KNOWN_LIMITATIONS.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [User guide](USER_GUIDE.md) · [CLI reference](CLI_REFERENCE.md) · [Supported formats](SUPPORTED_FORMATS.md)
+- [Scientific assumptions](SCIENTIFIC_ASSUMPTIONS.md) · [Known limitations](KNOWN_LIMITATIONS.md)
+- [Final desktop workflow](MVP_17_FINAL.md) · [Acceptance and build](MF6_MVP_16.md)
+- [Changelog](CHANGELOG.md) · [Release notes](RELEASE_NOTES_v0.10.0-beta.md)
 
-## License
+## License and author
 
-Pump Viewer application source code is distributed under the MIT License.
-Copyright (c) 2026 Daria Ermakova. Third-party components remain under their
-respective licenses; see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
-
-### MF6 GWT (MVP-04, candidate)
-
-One GWF + one GWT with matching DIS grids and GWF6-GWT6 exchange; saved concentrations with their own time axis, model mass/volume units, no mass budget. MVP-05 concentration exports and direct Mac GUI startup passed; linked-window teardown was fixed in MVP-06 and accepted in subsequent full-suite runs. [MVP-04 instructions](MF6_MVP_04.md).
-
-### MF6 scenario comparison (MVP-06, local candidate)
-
-Compare B minus A for saved head, explicit-baseline drawdown, or GWT concentration on matching DIS grids. No resampling; common saved TOTIM only. Map PNG + JSON, cellwise statistics, and independent comparison dialog. See [MVP-06 instructions](MF6_MVP_06.md).
-
-### Zone Budget (MVP-08, local candidate)
-
-Saved CBC rates by user-defined zones, directed inter-zone transfers, component and total IN/OUT tables, PNG/CSV/JSON exports. Supports MF6 DIS with its matching binary grid and basic classic CBC terms. See [MVP-08 instructions](MF6_MVP_08.md).
-
-### MODPATH 7 particle tracks (local MVP-10)
-
-Read ASCII MODPATH 7 outputs; inspect trajectories in 2D and interactive 3D, select groups and endpoint cells, and export sampled travel-time markers. See [MVP-10](MF6_MVP_10.md) for limitations and verification.
-
-### Large-model development (MVP-11)
-
-Indexed layer reads, bounded result caches, background DISV view preparation, display-only 3D LOD and synthetic benchmarks are documented in [MF6_MVP_11.md](MF6_MVP_11.md).
-
-### Contours and GIS (local MVP-12)
-
-Head, drawdown and concentration contours for DIS, DISV and PMWIN; georeferenced vector exports and optional Shapefile/GeoTIFF. Use `pump-viewer contours`, `pump-viewer gis-export`, or the Contours / GIS window. See [MVP-12](MF6_MVP_12.md) for optional dependencies and limitations. `pump-viewer benchmark --pmwin PROJECT` compares the original and mapped readers.
-
-### Engineering PDF reports (local MVP-13)
-
-Generate head contour maps, explicit-baseline drawdown, a section, saved head
-series, domain and zonal budgets, and independent-observation calibration in
-one PDF. Use `pump-viewer report --help` or the PDF Report button. No new
-mandatory dependencies. Missing optional inputs are listed in the report;
-requested invalid inputs fail instead of being silently replaced. See
-[MF6_MVP_13.md](MF6_MVP_13.md). MVP-12.1 normalizes FloPy structured CRS
-records and restores native same-CRS GeoJSON overlays without pyproj.
-
-### Local solver runner (MVP-14)
-
-`pump-viewer run --modflow model/mfsim.nam --exe mf6` runs a self-contained model in an independent copy. Use `--gui` for the live log, convergence chart and cancellation; `--open` opens fresh results from CLI. MODFLOW-2005 name files are supported; PMWIN results alone cannot be recalculated without runnable exported inputs. Solvers are installed separately. See [MF6_MVP_14.md](MF6_MVP_14.md) for restrictions and acceptance checks.
-
-### Model diagnostics (MVP-15)
-
-`pump-viewer diagnose` screens saved heads, dry/no-flow markers, horizontal gradients, elevation flags, budget discrepancies and solver diagnostics. Diagnostics are also available in the GUI and PDF reports. Thresholds are screening aids, not automatic model validity judgments.
-
-### Candidate acceptance (MVP-16)
-
-This is an unpublished local candidate. Linux and macOS source acceptance, native macOS app build and frozen import/window smoke are described in [MF6_MVP_16.md](MF6_MVP_16.md). Optional solver/GIS checks are reported separately; absence is not evidence of a successful real solver run. No binary redistribution until separate licensing and release gates are complete.
+Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md) and `THIRD_PARTY_NOTICES/`. No external solver or encoder is distributed with this release.

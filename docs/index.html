@@ -1,57 +1,53 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pump Viewer — 0.10.0 beta</title>
-<meta name="description" content="Pump Viewer — groundwater model post-processing and visualization.">
-<style>
-:root{color-scheme:light;--ink:#17212b;--muted:#627286;--line:#dbe3eb;--paper:#f5f8fb;--blue:#1769aa}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
-.wrap{max-width:1100px;margin:auto;padding:26px 22px}header,footer{background:#fff;border-bottom:1px solid var(--line)}
-nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}a{color:var(--blue)}.hero{padding:76px 0 54px}
-h1{font-size:clamp(42px,7vw,76px);line-height:1.02;letter-spacing:-.045em;margin:16px 0}
-h2{font-size:29px;letter-spacing:-.025em}.lead{font-size:20px;max-width:760px;color:#405166}
-.pill{display:inline-block;border:1px solid #d5b45e;background:#fff8e6;color:#79570e;border-radius:99px;padding:4px 12px;font-size:13px}
-.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}.btn{display:inline-block;padding:11px 17px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none}.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
-section{padding:40px 0;border-top:1px solid var(--line)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-figure,.card{margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-figure img,figure video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#e6edf3}
-figcaption{padding:12px 14px;color:var(--muted);font-size:14px}.card{padding:18px}.muted{color:var(--muted)}
-footer{border-top:1px solid var(--line);color:var(--muted)}
-</style></head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pump Viewer is an open-source desktop application for inspecting, visualizing and reporting groundwater model results from PMWIN and MODFLOW.">
+<title>Pump Viewer — Groundwater model visualization</title>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><div class="wrap"><nav><strong>PUMP VIEWER</strong><a href="#features">Features</a><a href="#screenshots">Screenshots</a><a href="#demo">Demo</a><a href="#limitations">Limitations</a><a href="#license">License</a><a href="https://github.com/dayermakova/pump-viewer/blob/main/README.ru.md">Русский README</a></nav></div></header>
-<main class="wrap">
-<div class="hero"><span class="pill">0.10.0 beta · macOS 26+ · Apple Silicon</span>
-<h1>Understand your groundwater models.</h1>
-<p class="lead">A desktop post-processor for visual inspection of supported PMWIN, MODFLOW-2005/NWT and MODFLOW 6 GWF/DIS model results — maps, 3D layers, sections, head and drawdown.</p>
-<div class="actions"><a class="btn" href="https://github.com/dayermakova/pump-viewer/releases">GitHub Releases</a><a class="btn alt" href="https://github.com/dayermakova/pump-viewer">Source code</a></div>
-<p class="muted">0.10.0 beta: local candidate, not published. Initial 0.9.0 release: source code only. macOS binary distribution is pending separate licensing and release checks. Planned target: macOS 26+ arm64; ad-hoc signing, no notarization.</p></div>
-<section id="features"><h2>Features</h2><div class="grid">
-<div class="card"><h3>Head and drawdown</h3><p>Inspect hydraulic head and drawdown for supported saved model time steps.</p></div>
-<div class="card"><h3>2D, 3D and sections</h3><p>Explore model maps, layer blocks and vertical cross-sections.</p></div>
-<div class="card"><h3>Engineering workflows</h3><p>Selected budget and frozen-field particle pathline workflows. MT3DMS and deformation functions are experimental.</p></div>
-</div></section>
-<section id="screenshots"><h2>Screenshots</h2><p class="muted">Replace each placeholder with a genuine capture from the final 0.10.0 beta build. Use synthetic/public-safe model data.</p><div class="grid">
-<figure><img src="assets/screenshots/01-main-window.png" alt="Main window"><figcaption>01 — Main application window</figcaption></figure>
-<figure><img src="assets/screenshots/02-head-3d.png" alt="Head visualization"><figcaption>02 — 3D head visualization</figcaption></figure>
-<figure><img src="assets/screenshots/03-drawdown.png" alt="Drawdown"><figcaption>03 — Drawdown (Δh)</figcaption></figure>
-<figure><img src="assets/screenshots/04-section.png" alt="Vertical section"><figcaption>04 — Vertical section</figcaption></figure>
-<figure><img src="assets/screenshots/05-mt3dms.png" alt="MT3DMS"><figcaption>05 — MT3DMS (experimental)</figcaption></figure>
-<figure><img src="assets/screenshots/06-deformation.png" alt="Deformation"><figcaption>06 — Deformation (experimental)</figcaption></figure>
-</div></section>
-<section id="demo"><h2>Product walkthrough</h2><p class="muted">Add a 60–90 second recording of the actual application. Hide local paths, usernames and private project data.</p>
-<figure><video controls preload="none" poster="assets/screenshots/01-main-window.png"><source src="assets/video/pump-viewer-0.10.0-beta-demo.mp4" type="video/mp4">Video not supported.</video><figcaption>Pump Viewer 0.10.0 beta walkthrough</figcaption></figure>
-<p><a href="assets/video/pump-viewer-0.10.0-beta-demo.mp4">Open MP4</a></p></section>
-<section id="limitations"><h2>Known issues / beta limitations</h2><ul>
-<li>macOS 26+ arm64 only; no Windows build.</li><li>Ad-hoc signature; no Developer ID signature or Apple notarization.</li>
-<li>FFmpeg is not bundled; MP4 requires external FFmpeg with libx264.</li><li>Native binary PMWIN .POR and some observation/deformation variants are unsupported.</li>
-<li>MF6 beta: one metric GWF/DIS model, heads and whole-domain saved CBC; no DISV/DISU, ATS or MF6 particles.</li>
-<li>MT3DMS and deformation workflows are experimental.</li><li>Particle trajectories use a frozen flow field, not transient tracking.</li>
-<li>11 Linux UI tests require GLX and fail in headless/no-GLX environments.</li>
-<li>PySide6 6.12.0 risk SEC-01: ACCEPT_6_12_0_CONDITIONAL.</li>
-<li>Third-party Qt/PySide6 licensing obligations apply separately from MIT.</li></ul>
-<p>Full details: <a href="https://github.com/dayermakova/pump-viewer/blob/main/KNOWN_LIMITATIONS.md">Known limitations</a> · <a href="https://github.com/dayermakova/pump-viewer/blob/main/RELEASE_NOTES_0.10.0-beta.md">Release notes</a>.</p></section>
-<section id="license"><h2>Open source</h2><p>Pump Viewer source code is MIT-licensed, Copyright (c) 2026 Daria Ermakova. Third-party components retain their own licenses. See <a href="https://github.com/dayermakova/pump-viewer/blob/main/LICENSE">LICENSE</a> and <a href="https://github.com/dayermakova/pump-viewer/blob/main/THIRD_PARTY_NOTICES">THIRD_PARTY_NOTICES</a>.</p></section>
-</main><footer><div class="wrap">Pump Viewer 0.10.0 beta · <a href="https://github.com/dayermakova/pump-viewer">GitHub repository</a></div></footer>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header"><div class="wrap nav"><a class="brand" href="#top"><span class="mark" aria-hidden="true">PV</span> Pump Viewer</a><nav aria-label="Main navigation"><a href="#features">Features</a><a href="#validation">Validation</a><a href="#install">Installation</a><a href="#limitations">Limitations</a><a href="https://github.com/dayermakova/pump-viewer">GitHub ↗</a></nav></div></header>
+<main id="content">
+<section class="hero wrap" id="top">
+<div class="eyebrow"><span class="dot"></span> Version 0.10.0 beta <span class="sep">/</span> MIT licensed</div>
+<h1>Groundwater models,<br>in view.</h1>
+<p class="lead">An open-source desktop post-processor for hydrogeologists. Explore calculated heads, drawdown, flow budgets and model diagnostics in PMWIN and MODFLOW without rerunning the simulation.</p>
+<div class="actions"><a class="button primary" href="#install">Build from source</a><a class="button" href="https://github.com/dayermakova/pump-viewer/releases">Release notes &amp; source ↗</a></div>
+<p class="availability">Source-only beta · macOS Apple Silicon and Linux source workflows · prebuilt binaries pending licensing clearance</p>
+<figure class="hero-figure"><div class="figure-bar"><span>MODEL VIEWER / PMWIN</span><span>mm4 · TOTIM 180</span></div><img src="assets/screenshot-main.png" alt="Pump Viewer displaying the mm4 groundwater model, with a head map and a three-dimensional layered model."><figcaption>Calculated hydraulic heads on the mm4 project. Map and 3D views use saved simulation results.</figcaption></figure>
+</section>
+<section class="section wrap" id="features"><div class="section-head"><p class="eyebrow">01 / Capabilities</p><h2>From calculated results to engineering insight.</h2><p>Inspect a model, examine its behaviour over time and communicate the findings without leaving the desktop viewer.</p></div>
+<div class="features"><article><span class="num">01</span><h3>Maps &amp; 3D</h3><p>Hydraulic head, layer views, vertical sections, point inspection and interactive PyVista visualization. Explore saved time steps with a slider.</p></article><article><span class="num">02</span><h3>Drawdown &amp; transport</h3><p>Relative drawdown from the first saved head state or an independent baseline; supported GWT concentrations and experimental MT3DMS workflows.</p></article><article><span class="num">03</span><h3>Water balance</h3><p>Inspect supported CBC and listing budgets, component inflows and outflows, and saved-rate zone budgets with directed transfers.</p></article><article><span class="num">04</span><h3>Observations &amp; calibration</h3><p>Calculated cell time series, measured-head CSV import, residuals, ME, MAE, RMSE and comparison plots. Compare matching model scenarios.</p></article><article><span class="num">05</span><h3>Contours &amp; diagnostics</h3><p>Labelled contours, GIS exports, dry-cell and gradient screening, budget discrepancies and solver diagnostics.</p></article><article><span class="num">06</span><h3>Reports &amp; animation</h3><p>Engineering PDF reports, PNG exports, GIF and image sequences; MP4 with separately installed FFmpeg. Import MODPATH 7 tracks.</p></article></div>
+<div class="gallery"><figure><img src="assets/contours.png" loading="lazy" alt="Hydraulic head contour map generated by Pump Viewer."><figcaption>Contour mapping and GIS export</figcaption></figure><figure><img src="assets/report-page.png" loading="lazy" alt="A page from an engineering PDF report generated by Pump Viewer."><figcaption>Engineering PDF report</figcaption></figure></div></section>
+<section class="validation" id="validation"><div class="wrap section"><div class="section-head"><p class="eyebrow">02 / Real-model verification</p><h2>Checked against a working groundwater model.</h2><p>Reported acceptance results for mm4, a PMWIN/MODFLOW project with 5 layers × 208 rows × 209 columns (217,360 cells), 180 saved steps and a 180-day simulation.</p></div><dl class="metrics"><div><dt>Head range · layer 1</dt><dd>149.21–160.60 <small>m</small></dd></div><div><dt>DRN outflow</dt><dd>507.9385 <small>m³/day</small></dd></div><div><dt>Budget discrepancy</dt><dd>−0.03<small>%</small></dd></div><div><dt>Dry cells</dt><dd>13</dd></div></dl><p class="fine">Values at the final saved state, TOTIM 180; the dry-cell count is for the model. These are case-specific numerical checks, not a general validation of the groundwater model.</p><div class="performance"><div><p class="eyebrow">Observed startup on Mac</p><h3>~23 s <span>to the populated map</span></h3><p>Previously ~290 s to ready data. The 1.1 GB budget.dat is indexed on demand. Times are observations on this project, not guaranteed performance on other hardware.</p></div><div class="bars" aria-label="Reported startup times: previous approximately 290 seconds, current approximately 23 seconds"><div><span>Previous · ~290 s</span><i class="old"></i></div><div><span>Current · ~23 s</span><i class="new"></i></div></div></div><div class="test-table"><h3>Source regression results</h3><table><thead><tr><th scope="col">Platform</th><th scope="col">Passed</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead><tbody><tr><th scope="row">Linux (without GIS extras)</th><td>735</td><td>27</td><td>0</td></tr><tr><th scope="row">macOS</th><td>711</td><td>51</td><td>0</td></tr></tbody></table><p class="fine">Reported project acceptance results. Skipped tests include unavailable optional dependencies or external solvers.</p></div></div></section>
+<section class="section wrap" id="install"><div class="section-head"><p class="eyebrow">03 / Installation</p><h2>Build from source.</h2><p>Use Python 3.12 or newer (the project acceptance stack used Python 3.13). A working graphical environment and OpenGL support are required. No prebuilt installer is offered for this beta.</p></div><div class="install-grid"><article><h3>macOS / Linux</h3><p>In a terminal, clone the public repository and install into a virtual environment.</p><pre><code>git clone https://github.com/dayermakova/pump-viewer.git
+cd pump-viewer
+git checkout v0.10.0-beta
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+pump-viewer</code></pre><p class="fine">On Linux use a desktop session with working OpenGL/GLX. This is a source workflow, not a packaged Linux release.</p></article><article><h3>Optional macOS application build</h3><p>On Apple Silicon, in the activated environment:</p><pre><code>python -m pip install -r build/requirements-build.txt
+python -m PyInstaller --noconfirm --clean \
+  build/pump_viewer.spec
+codesign --force --sign - --timestamp=none \
+  dist/PumpViewer.app
+codesign --verify --deep --strict \
+  dist/PumpViewer.app
+open dist/PumpViewer.app</code></pre><p class="fine">Local arm64 build; ad-hoc signed, not notarized. The documented native target is macOS 26+ on Apple Silicon.</p></article></div><p>Optional GIS formats and CRS conversion: <code>python -m pip install '.[gis]'</code>. For MP4, install FFmpeg with H.264/libx264 separately. External MODFLOW solvers are not needed to inspect already calculated results.</p></section>
+<section class="section wrap" id="quickstart"><div class="section-head"><p class="eyebrow">04 / Quick start</p><h2>Open a calculated project.</h2></div><div class="install-grid"><article><h3>Desktop workflow</h3><ol class="steps"><li>Choose <strong>File → Open PMWIN folder</strong> or drag a calculated project folder into the window.</li><li>Select a layer, inspect the map and rotate the 3D model. PMWIN opens at the latest saved time by default.</li><li>Use <strong>Data → Drawdown vs first saved (Δh)</strong> and the time slider to inspect changes.</li><li>Open Analysis for observations, budgets, contours, diagnostics and PDF Report; use Export for images and video.</li></ol></article><article><h3>Command line</h3><pre><code># PMWIN results
+pump-viewer --pmwin /path/to/project
+
+# MODFLOW 6 structured grid
+pump-viewer --modflow /path/to/mfsim.nam
+
+# MODFLOW 6 vertex grid
+pump-viewer disv --modflow /path/to/mfsim.nam --gui
+
+pump-viewer --help</code></pre><p>Read the <a href="https://github.com/dayermakova/pump-viewer/blob/main/USER_GUIDE.md">user guide</a>, <a href="https://github.com/dayermakova/pump-viewer/blob/main/CLI_REFERENCE.md">CLI reference</a> and <a href="https://github.com/dayermakova/pump-viewer/blob/main/SUPPORTED_FORMATS.md">supported formats</a> for detailed requirements.</p></article></div></section>
+<section class="section wrap" id="limitations"><div class="section-head"><p class="eyebrow">05 / Scope &amp; limitations</p><h2>Research software, in beta.</h2></div><ul class="limits"><li><strong>Known cosmetic issue:</strong> an empty “Opening model” dialog may remain after loading finishes.</li><li>First-saved drawdown is a relative change, not necessarily drawdown from natural or pre-pumping conditions. Supply independent reference heads when needed.</li><li>Calculated time series are not field measurements. Calibration needs independent observations; zone budgets require a zone map.</li><li>Supported MF6 configurations include DIS and convex DISV, with limited coupled GWF/GWT support. DISU, ATS, arbitrary coupled models and MF6 PRT are not supported. Some PMWIN, MT3DMS and deformation formats are unsupported or experimental.</li><li>GIS reprojection, Shapefile and GeoTIFF require optional libraries. No CRS is inferred for an ungeoreferenced model. MODPATH capture cells and sampled isochrones are not continuous capture-zone boundaries.</li><li>Large-model timings depend on storage, rendering and available memory. No Windows build is provided. Local macOS builds are not notarized.</li><li>Validate results independently before engineering, regulatory or safety-critical use. See <a href="https://github.com/dayermakova/pump-viewer/blob/main/SCIENTIFIC_ASSUMPTIONS.md">scientific assumptions</a> and <a href="https://github.com/dayermakova/pump-viewer/blob/main/KNOWN_LIMITATIONS.md">known limitations</a>.</li></ul></section>
+<section class="section wrap" id="license"><div class="section-head"><p class="eyebrow">06 / Open source</p><h2>Developed by Daria Ermakova.</h2><p>Pump Viewer application source is released under the MIT License. Copyright © 2026 Daria Ermakova. Third-party components retain their own licenses. Binary redistribution is deferred until LIC-02 licensing clearance.</p></div><div class="actions"><a class="button primary" href="https://github.com/dayermakova/pump-viewer">Repository ↗</a><a class="button" href="https://github.com/dayermakova/pump-viewer/releases">Releases ↗</a><a class="button" href="https://github.com/dayermakova/pump-viewer/blob/main/LICENSE">MIT License ↗</a></div><p class="fine"><a href="https://github.com/dayermakova/pump-viewer/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="https://github.com/dayermakova/pump-viewer/issues">Report an issue</a></p></section>
+</main><footer><div class="wrap footer"><span>Pump Viewer / 0.10.0 beta</span><span>Open-source groundwater model visualization</span></div></footer>
 </body></html>

@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.10.0 beta — local candidate (unpublished)
+## 0.10.0-beta — source-only prerelease
 
+- **MVP-17 / 17.1:** one-action PMWIN opening, latest saved TOTIM, first-saved relative drawdown, deferred CBC indexing and background fixed scales, observation and flux-cell workflows, automatic analysis previews, report context and Finder-safe FFmpeg lookup. Fixed startup routing and adapted existing tests. Known cosmetic issue: empty Opening model dialog may remain.
+- **MVP-16.1:** restore full regression collection, preserve native Cocoa platform, handle solver signal permission failures, and distinguish Git policy skips in source archives.
 - **MVP-16 / 15.1:** Bash 3.2 nounset-safe acceptance arrays, consolidated stage-by-stage acceptance and a single full regression run, native macOS arm64 candidate build and frozen import/window smoke. No release or notarization.
 - **MVP-15 / 14.1:** model diagnostics for DIS/DISV/PMWIN (dry and no-flow markers, elevation screening, horizontal gradients, budget discrepancies, solver history), map/JSON and PDF sections. Correct multi-layer solver rerun verification by saved TOTIM.
 - **MVP-14 / 13.1:** external MF6 or MODFLOW-2005 solver in an independent project copy, live log, convergence diagnostics, cancellation, fresh-result opening. Correct Qt field-growth enum and report path fields. No solver bundled.
@@ -19,7 +21,7 @@
 
 ### Acceptance history
 
-MVP-09–11 were accepted on the target stack, including real MP7 and million-cell benchmarks. MVP-12–14 fixes passed Linux and relevant native Mac targeted checks. Cycle 15 (reported): Linux without GIS **731 passed / 27 skipped**, with GIS **734 passed / 24 skipped**, no failures; exact MF6 rerun, real mm4 diagnostics and nine-page PDF. Mac GIS/PDF/Runner passed; Diagnostics targeted 12 passed / 2 skipped, but official script failed on an empty Bash array. MVP-15.1 fixes that script. Unified MVP-16 and the new native bundle are not yet accepted. See `MF6_MVP_16.md` for checks and limitations. Licence clearance for binary redistribution remains separate.
+Reported final acceptance: Linux without GIS extras **735 passed / 27 skipped / 0 failed**, macOS **711 passed / 51 skipped / 0 failed**. Real mm4 PMWIN verification at TOTIM 180: layer 1 heads 149.21–160.60 m, DRN OUT 507.9385 m³/day, budget discrepancy −0.03%, 13 dry cells. Populated map observed at approximately 23 seconds on Mac, previously approximately 290 seconds to ready data; 1.1 GB CBC indexed on demand. These results are specific to the acceptance environment and model. All 13 GUI smoke windows and the local arm64 application build passed cycle 16.1 acceptance. No prebuilt binary distribution until LIC-02 clearance; local application builds are not notarized. See [release notes](RELEASE_NOTES_v0.10.0-beta.md).
 
 ## 0.9.0 beta
 
