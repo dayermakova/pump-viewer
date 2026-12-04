@@ -186,7 +186,9 @@ def figure(data, lines, overlays=(), labels=True):
     for f in overlays: plot_geometry(ax,f['geometry'])
     ax.set_xlim(*extent[0]); ax.set_ylim(*extent[1]); ax.set_aspect('equal')
     m=data.metadata
-    ax.set_title(f"{m['quantity'].capitalize()} | layer {m['layer']} | TOTIM {m['totim']:g}")
+    title=f"{m['quantity'].capitalize()} | layer {m['layer']} | TOTIM {m['totim']:g}"
+    if m.get('reference'): title+='\n'+m['reference']
+    ax.set_title(title)
     ax.set_xlabel('X (model/world metres)'); ax.set_ylabel('Y (model/world metres)')
     fig.colorbar(collection,ax=ax,label=m['units'])
     return fig

@@ -60,13 +60,18 @@ class DiagnosticsDialog(QDialog):
             try: self.result=dialog.load()
             finally: dialog.deleteLater()
             if self.result is None: self.status.setText('Cancelled'); return
-            m=self.result[0]; self.time.setText(str(m['totim'])); ids=['cell2d'] if m['grid']=='DISV' else ['row','column']; self.table(self.cells,m['issues'],['layer',*ids,'severity','flags','head','gradient']); self.table(self.budget,m['budget_steps'],['kper','kstp','totim','percent_discrepancy','status','source']); self.table(self.solver,m['solver']['findings'],['severity','file','kstp','kper','message']); self.table(self.iterations,m['solver']['steps'],['series','metric','kstp','kper','totim','value']); self.update_map()
-            self.status.setText(f"{len(m['issues'])} flagged cells (table first 5000); {sum(r['flagged'] for r in m['budget_steps'])} budget warnings; {len(m['solver']['findings'])} solver findings. Above-top heads may be normal in confined aquifers. {len(m['budget_steps'])} budget steps; {len(m['solver']['steps'])} solver steps.")
+            m=self.result[0]; self.time.setText(str(m['totim'])); ids=['cell2d'] if m['grid']=='DISV' else ['row','column']; self.table(self.budget,m['budget_steps'],['kper','kstp','totim','percent_discrepancy','status','source']); self.table(self.solver,m['solver']['findings'],['severity','file','kstp','kper','message']); self.table(self.iterations,m['solver']['steps'],['series','metric','kstp','kper','totim','value']); self.update_map()
+            self.status.setText(f"{len(m['issues'])} flagged cells (table up to 5000, warnings first); {sum(r['flagged'] for r in m['budget_steps'])} budget warnings; {len(m['solver']['findings'])} solver findings. Above-top heads may be normal in confined aquifers. {len(m['budget_steps'])} budget steps; {len(m['solver']['steps'])} solver steps.")
         except Exception as e: self.status.setText('Diagnostics error: '+str(e))
     def update_map(self,*_):
         if self.result is None: return
         from matplotlib.backends.backend_agg import FigureCanvasAgg
-        f=figure(self.result,self.flag.currentText()); stream=BytesIO(); FigureCanvasAgg(f).print_png(stream); f.clear(); pix=QPixmap(); pix.loadFromData(stream.getvalue(),'PNG'); self.image.set_image(pix)
+        m=self.result[0]; flag=self.flag.currentText()
+        issues=[r for r in m['issues'] if flag=='all' or flag in r['flags']]
+        issues.sort(key=lambda r:({'error':0,'warning':1,'info':2}.get(r['severity'],3),r['layer']!=self.layer.value()))
+        ids=['cell2d'] if m['grid']=='DISV' else ['row','column']
+        self.table(self.cells,issues,['layer',*ids,'severity','flags','head','gradient'])
+        f=figure(self.result,flag); stream=BytesIO(); FigureCanvasAgg(f).print_png(stream); f.clear(); pix=QPixmap(); pix.loadFromData(stream.getvalue(),'PNG'); self.image.set_image(pix)
     def save(self):
         if self.result is None: return
         path,_=QFileDialog.getSaveFileName(self,'Diagnostics JSON','diagnostics.json','JSON (*.json)')

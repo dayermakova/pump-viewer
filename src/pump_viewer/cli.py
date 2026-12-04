@@ -182,7 +182,7 @@ def main(argv=None):
     parser.add_argument('--ve', type=float, default=None, help='Vertical exaggeration (0.1..30; default 20)')
     parser.add_argument('--layer', type=int, default=1, help='MODFLOW layer number, 1-based (default: 1)')
     parser.add_argument('--mode', choices=['head', 'drawdown', 'concentration'], default='head', help='Data mode for the viewer or exports (default: head)')
-    parser.add_argument('--totim', type=float, help='Exact saved TOTIM for the viewer or exports (default: first saved frame)')
+    parser.add_argument('--totim', type=float, help='Exact saved TOTIM (default: last for PMWIN viewer; first for batch exports and MF6 viewer)')
     parser.add_argument('--contour-step', type=float, default=None,
                         help='Contour interval in field units (default: 1 for head/concentration, 0.5 for drawdown)')
     parser.add_argument('--scale', choices=['layer', 'global', 'manual'], default='layer',
@@ -399,14 +399,24 @@ def main(argv=None):
     pv.OFF_SCREEN = (os.environ.get('QT_QPA_PLATFORM') == 'offscreen')
     window = None
     try:
-        if selected:
-            if args.pmwin:
-                pump, base, mapping = open_scenario(args.pmwin, args.baseline)
-            else:
-                from .ui.background import load_scenario
-                result=load_scenario(None,lambda: open_modflow_scenario(args.modflow,args.baseline))
-                if result is None: return 0
-                pump,base,mapping=result
+        if args.pmwin:
+            # Use exactly the same guided startup path as File / drag-and-drop.
+            # Paint the empty shell before opening the large binary files.
+            from .ui.model import FIRST_SAVED_REFERENCE
+            window = MainWindow()
+            window.show()
+            app.processEvents()
+            opened = window.open_pmwin_folder(args.pmwin, args.baseline or FIRST_SAVED_REFERENCE,
+                initial_mode=args.mode, initial_layer=args.layer-1, initial_totim=args.totim,
+                budget_zones=args.budget_zones, raise_errors=True)
+            if not opened:
+                window.close()
+                return 0
+        elif selected:
+            from .ui.background import load_scenario
+            result=load_scenario(None,lambda: open_modflow_scenario(args.modflow,args.baseline))
+            if result is None: return 0
+            pump,base,mapping=result
             if args.layer > pump.grid.nlay:
                 raise ValueError(f'Layer {args.layer} outside 1..{pump.grid.nlay}')
             index = _time_index(pump.heads.time_axis, args.totim)
@@ -499,6 +509,8 @@ def main(argv=None):
             raise RuntimeError(done['message'] or 'application closed before export completed')
         return 0
     except Exception as exc:
+        if args.pmwin and window is not None:
+            window.close()
         print(f'pump-viewer: {exc}', file=sys.stderr)
         return 2
     finally:

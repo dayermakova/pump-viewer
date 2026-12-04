@@ -9,6 +9,15 @@ from pump_viewer.io.pmwin import PmwinAdapter
 from pump_viewer.io.modflow import ModflowBinaryHeadSource
 
 
+FIRST_SAVED_REFERENCE = '@first-saved'
+
+
+def reference_label(baseline):
+    if baseline is None:
+        return 'No reference heads'
+    return baseline.metadata.geometry_provenance.get('reference_label', 'User-supplied reference heads')
+
+
 def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
     """NPZ: required natural_heads (nlay,nrow,ncol) or singleton time axis.
 
@@ -16,6 +25,19 @@ def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
     binary is explicitly user-declared steady baseline (not independently proven
     natural conditions). Never infer STRT or guess time correspondence.
     """
+    if str(path) == FIRST_SAVED_REFERENCE:
+        point = pumping.heads.time_axis.by_index(0)
+        axis = TimeAxis((point,), pumping.heads.time_axis.unit)
+        source = ArrayHeadSource(np.asarray(pumping.get_heads(0))[None].copy(), axis)
+        metadata = ModelMetadata(name=f'{pumping.metadata.name} first saved reference',
+            source_format='first-saved-reference', length_unit=pumping.metadata.length_unit,
+            time_unit=pumping.metadata.time_unit, source_files=pumping.metadata.source_files,
+            geometry_provenance={'head_scenario':'relative saved-state reference (no natural state assumed)',
+                                 'reference_label':f'Reference: first saved TOTIM {point.totim:g} {axis.unit.value} (not natural background)'},
+            hdry=pumping.metadata.hdry, hnoflo=pumping.metadata.hnoflo)
+        base = ModelDataset(pumping.grid, pumping.transform, pumping.boundaries, source, metadata)
+        base.validate()
+        return base
     path = Path(path)
     if path.suffix.lower() == '.npz':
         with np.load(path, allow_pickle=False) as archive:

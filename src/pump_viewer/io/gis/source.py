@@ -127,4 +127,7 @@ def load_map(project, *, pmwin=False, disv=False, kind='head', layer=1, time=Non
                 if not c.is_projected or any(abs(ax.unit_conversion_factor-1)>1e-10 for ax in c.axis_info[:2]):
                     raise ValueError('Grid CRS must be projected with metre axes')
         meta=dict(grid='DISV' if disv else ('PMWIN' if pmwin else 'DIS'),quantity=kind,layer=layer,totim=float(time),time_unit=time_unit,units=units,component=component,origin=list(origin),crs=resolved,crs_source=crs_source,baseline=str(baseline) if baseline else None,baseline_time=baseline_time,interpolation='valid-cell triangular fan; shared vertex = bounded local linear fit of incident valid cell centres; no outside-domain interpolation')
+        if kind=='drawdown' and not disv and str(baseline)=='@first-saved':
+            meta['reference']=b.metadata.geometry_provenance['reference_label']
+            meta['baseline_time']=float(ds.heads.time_axis.by_index(0).totim)
         return MapData(polys,np.asarray(centers),v,ids,meta)

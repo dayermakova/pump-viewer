@@ -200,7 +200,7 @@ def test_k_slider_last_request_wins(qtbot, datasets, monkeypatch):
         win.close()
 
 
-def test_k_round3_interactive_cli_initial_state(qtbot, datasets, monkeypatch):
+def test_k_round3_interactive_cli_initial_state(qtbot, datasets, monkeypatch, tmp_path):
     from PySide6.QtWidgets import QApplication
     from pump_viewer.cli import main
     from pump_viewer.ui import main_window, model
@@ -222,11 +222,13 @@ def test_k_round3_interactive_cli_initial_state(qtbot, datasets, monkeypatch):
 
     monkeypatch.setattr(FrameCoordinator, 'request', record_request)
     monkeypatch.setattr(model, 'open_scenario', lambda *args: (pump, base, mapping))
+    for name in ('discret.dat','bas.dat','heads.dat'):
+        (tmp_path/name).touch()  # the mocked loader supplies the actual dataset
     monkeypatch.setattr(main_window, 'MainWindow', create_window)
     # Keep the CLI's real construction/binding path, but let qtbot own the loop.
     monkeypatch.setattr(QApplication, 'exec', staticmethod(lambda: 0))
     try:
-        assert main(['--pmwin', 'fixture', '--baseline', 'fixture.npz',
+        assert main(['--pmwin', str(tmp_path), '--baseline', 'fixture.npz',
                      '--mode', 'drawdown', '--layer', '2', '--totim', '4']) == 0
         win = windows[0]
         assert win.state.data_mode == win.mode_box.currentData() == 'drawdown'
@@ -237,6 +239,7 @@ def test_k_round3_interactive_cli_initial_state(qtbot, datasets, monkeypatch):
                         timeout=20000)
         assert requests == [1]
         assert win.bundle.totim == 4 and win.state.displayed_time_index == 1
+        win._show_work_panel(win.section_dock)
         assert win.section_panel.canvas.profile is not None
         assert win.section_panel.canvas.profile.totim == 4
         assert 'L2' in win.map_title.text()

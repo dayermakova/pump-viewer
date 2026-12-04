@@ -256,7 +256,7 @@ class ObservationPanel(QWidget):
     def bind(self, files, nlay):
         self.files = list(files)
         self.points = [pt for f in self.files for pt in f.points]
-        kinds = [f.kind for f in self.files if f.points]
+        kinds = list(dict.fromkeys(f.kind for f in self.files if f.points))
         for box in (self.kind_box, self.layer_box):
             box.blockSignals(True); box.clear()
         self.kind_box.addItem('All types', None)
@@ -277,6 +277,8 @@ class ObservationPanel(QWidget):
             else:
                 lines.append(f'{f.kind}: {f.status} ({name})')
         self.summary = '; '.join(lines)
+        if self.points and not any(p.has_observed for p in self.points):
+            self.summary += ' | Locations only: calculated time series available. Import measured heads CSV via Analysis for calibration.'
         self._refill()
 
     def set_layer_filter(self, layer):

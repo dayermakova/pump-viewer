@@ -80,6 +80,13 @@ class AnimationExportDialog(QDialog):
         self.status = QLabel(''); self.status.setWordWrap(True)
         self.export_btn = QPushButton('Export'); self.cancel_btn = QPushButton('Cancel'); self.close_btn = QPushButton('Close')
         self.cancel_btn.setEnabled(False)
+        if getattr(window, '_guided_pmwin', False):
+            self.view.setCurrentIndex(0)
+            self.resolution.setCurrentIndex(0)
+            self.fps.setCurrentIndex(0)
+            self.duration.setValue(12)
+            self.ch_camera.setChecked(False)
+            self.preset.setChecked(False)
         # -- layout ------------------------------------------------------------------------
         g = QGridLayout()
         rows = [('View', self.view), ('Format', self.fmt), ('Resolution', self.resolution), ('Frame rate', self.fps),
@@ -97,7 +104,13 @@ class AnimationExportDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.addLayout(g); lay.addWidget(ch); lay.addWidget(self.preset)
         lay.addWidget(QLabel('Output')); lay.addLayout(out)
-        lay.addWidget(QLabel('FFmpeg')); lay.addWidget(self.ffmpeg)
+        lay.addWidget(QLabel('FFmpeg (optional for MP4)'))
+        encoder_row=QHBoxLayout(); encoder_row.addWidget(self.ffmpeg,1)
+        choose_encoder=QPushButton('Choose…'); encoder_row.addWidget(choose_encoder)
+        def browse_encoder():
+            path,_=QFileDialog.getOpenFileName(self,'Choose installed FFmpeg executable','/opt/homebrew/bin' if os.path.isdir('/opt/homebrew/bin') else str(Path.home()))
+            if path: self.ffmpeg.setText(path); self.probe_encoder()
+        choose_encoder.clicked.connect(browse_encoder); lay.addLayout(encoder_row)
         lay.addWidget(self.encoder); lay.addWidget(self.info)
         lay.addWidget(self.bar); lay.addWidget(self.status); lay.addLayout(buttons)
         # -- wiring ------------------------------------------------------------------------
@@ -209,7 +222,7 @@ class AnimationExportDialog(QDialog):
     def source(self):
         src = getattr(self.window, 'source_args', None)
         if not src:
-            raise ValueError('Model source paths are unknown; open the model with --pmwin/--modflow')
+            raise ValueError('Open the calculated project using File before exporting animation.')
         return src
 
     def start_export(self):

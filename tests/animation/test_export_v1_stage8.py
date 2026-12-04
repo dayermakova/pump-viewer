@@ -263,6 +263,9 @@ def test_16_png_sequence_and_23_manifest(tmp_path):
 def test_17_no_ffmpeg(tmp_path, monkeypatch):
     monkeypatch.setattr(encoders, '_bundled_candidates', lambda: [])
     monkeypatch.setattr(encoders.shutil, 'which', lambda name: None)
+    installed = {'/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg'}
+    is_file = Path.is_file
+    monkeypatch.setattr(Path, 'is_file', lambda p, *a, **kw: False if str(p) in installed else is_file(p, *a, **kw))
     assert encoders.find_ffmpeg() == (None, 'not found')
     assert encoders.find_ffmpeg(str(tmp_path / 'nope'))[0] is None
     ok, path, source, msg = encoders.mp4_available()

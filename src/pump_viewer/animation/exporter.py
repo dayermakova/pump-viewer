@@ -183,10 +183,13 @@ def source_list(pump, base=None, spec=None, result=None, baseline_path=None):
                 add(nam, 'name file (NAM)')
     if spec is not None and spec.mode == 'drawdown':
         bp = baseline_path or (base.metadata.source_files[0] if base is not None and base.metadata.source_files else None)
-        add(bp, 'baseline heads (natural state, Δh = baseline − head)' if bp else None)
+        if base is not None and base.metadata.source_format=='first-saved-reference':
+            out.append(dict(path=None, role=base.metadata.geometry_provenance['reference_label']))
+        else:
+            add(bp, 'baseline heads (user-supplied reference, Δh = baseline − head)' if bp else None)
         if bp is None:
             out.append(dict(path=None, role='baseline: path unknown to the exporter'))
-    elif baseline_path:
+    elif baseline_path and str(baseline_path) != '@first-saved':
         add(baseline_path, 'baseline heads (loaded, not used by this export)')
     cbc = result.metadata.get('cbc_path') if result is not None else None
     if cbc:
@@ -260,6 +263,9 @@ def export_animation(spec: ExportSpec, pump, base=None, mapping=None, *, result=
         clim, strategy = fixed_color_range(pump, base, mapping, spec)
         spec_c = spec if spec.clim else replace(spec, clim=clim, scale_strategy=strategy)
         labels = dict(model=meta['model']['name'], unit=unit)
+        if spec.mode=='drawdown' and base is not None and base.metadata.source_format=='first-saved-reference':
+            meta['reference']=base.metadata.geometry_provenance['reference_label']
+            labels['reference']=f'vs first saved TOTIM {pump.heads.time_axis.by_index(0).totim:g}'
         paths = ()
         if spec.particles:
             result = result or trace_reference(pump, spec)

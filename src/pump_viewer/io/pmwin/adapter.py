@@ -6,6 +6,7 @@ import numpy as np
 from pump_viewer.core import (BoundaryConditions, GridTransform, ModelDataset,
                               ModelMetadata, TimeUnit, IncompleteDatasetError)
 from pump_viewer.io.modflow import ModflowBinaryHeadSource
+from pump_viewer.analysis.work import checkpoint
 from ._text_arrays import PmwinFormatError
 from .discret_reader import PmwinDiscretReader
 from .geometry_reader import PmwinLayerGeometry
@@ -20,6 +21,7 @@ def _hash(path:Path)->str:
     digest=hashlib.sha256()
     with path.open('rb') as file:
         for block in iter(lambda:file.read(1024*1024),b''):
+            checkpoint()
             digest.update(block)
     return digest.hexdigest()
 
@@ -39,6 +41,7 @@ class PmwinAdapter:
     def load(self, heads_path: str|Path|None=None)->ModelDataset:
         directory=self.project_dir
         dis_file=directory/'discret.dat'; bas_file=directory/'bas.dat'
+        checkpoint("Reading PMWIN grid and boundary conditions…")
         d=PmwinDiscretReader().read(dis_file)
         b=PmwinIboundReader().read(bas_file,expected_shape=(d.nlay,d.nrow,d.ncol),
                                     expected_nper=d.nper,expected_itmuni=d.itmuni)
@@ -70,6 +73,7 @@ class PmwinAdapter:
             warnings.append('Local model coordinates only: CRS and geographic origin are unconfirmed; origin=(0,0)')
         # Only a byte-identical, verified mm4 input pair qualifies for the
         # external BCF5/output.dat evidence supporting HDRY and transient mode.
+        checkpoint("Checking model input files…")
         dis_sha=_hash(dis_file); bas_sha=_hash(bas_file)
         mm4=(dis_sha=='147e3d29d388b1c08994e7bed90b8ad555f8d0e3f87c22e534e9947388fb69b1'
              and bas_sha=='5d79ceb496105cc8173d651e18aa841ac251c82c8fcda58304b945b26fd4684c')
@@ -90,6 +94,7 @@ class PmwinAdapter:
         files=(dis_file,bas_file,heads_file) + ((porosity_path,) if porosity_path else ())
         if porosity_path:
             provenance['effective_porosity'] = porosity_source
+        checkpoint("Checking saved head file…")
         metadata=ModelMetadata(name=directory.name or 'PMWIN',source_format='pmwin-mm4' if mm4 else 'pmwin',
                                length_unit='metres (project convention)' if d.lenuni==0 else 'metres (LENUNI=2)',
                                time_unit=_TIME[d.itmuni],source_files=tuple(str(f) for f in files),
@@ -98,6 +103,7 @@ class PmwinAdapter:
                                hdry=-1e30 if mm4 else None,hnoflo=b.hnoflo,
                                effective_porosity=porosity, porosity_source=porosity_source)
         # Parsing/header checks are performed by module B, not replicated here.
+        checkpoint("Indexing saved head times and layers…")
         source=ModflowBinaryHeadSource(heads_file,nlay=d.nlay,nrow=d.nrow,ncol=d.ncol,
                                        time_unit=_TIME[d.itmuni],strict=True)
         try:
@@ -109,8 +115,8 @@ class PmwinAdapter:
                 if frame.totim>sum(p.perlen for p in d.stress_periods)+1e-5:
                     raise PmwinFormatError(f'{heads_file}: TOTIM outside discret.dat time range')
             dataset=ModelDataset(grid,transform,BoundaryConditions(b.ibound),source,metadata)
-            # Core's validate() checks every frame; expensive for long series but
-            # required by the strict public contract.
+            # Binary source validates the strict header index, without reading
+            # every payload. On-demand reads retain truncation checks.
             dataset.validate()
             return dataset
         except BaseException:

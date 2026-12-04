@@ -195,7 +195,7 @@ class SceneRenderer:
     def _title(self):
         s, L = self.spec, self.labels
         self.plotter.subplot(0, 0)
-        quantity = 'Drawdown Δh' if s.mode == 'drawdown' else 'Hydraulic head'
+        quantity = ('Δh '+L['reference'] if L.get('reference') else 'Drawdown Δh') if s.mode == 'drawdown' else 'Hydraulic head'
         t = self.plotter.add_text(f'{quantity} · {L.get("model", "model")}', position=(0.02, 0.22), viewport=True,
                                   font_size=self._px(40), color=TEXT, name='title')
         _style_text(t, bold=True)

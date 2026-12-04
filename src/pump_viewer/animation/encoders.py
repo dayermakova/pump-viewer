@@ -38,7 +38,13 @@ def find_ffmpeg(user_path=None):
         if c.is_file() and os.access(c, os.X_OK):
             return str(c), 'bundled'
     p = shutil.which('ffmpeg')
-    return (p, 'PATH') if p else (None, 'not found')
+    if p:
+        return p, 'PATH'
+    if sys.platform == 'darwin':
+        for candidate in ('/opt/homebrew/bin/ffmpeg','/usr/local/bin/ffmpeg','/opt/local/bin/ffmpeg'):
+            if Path(candidate).is_file() and os.access(candidate,os.X_OK):
+                return candidate, 'macOS installed encoder'
+    return None, 'not found'
 
 
 def probe_h264(ffmpeg, timeout=20):

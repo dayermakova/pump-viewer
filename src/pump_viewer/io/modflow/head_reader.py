@@ -48,6 +48,23 @@ class ModflowBinaryHeadSource:
     def shape(self) -> tuple[int, int, int]:
         return (self.index.nlay, self.index.nrow, self.index.ncol)
 
+    def validate_index(self, shape):
+        """Validate the immutable binary layout without decoding every payload.
+
+        The probe has already checked every header, record length and Fortran
+        marker. Numeric payload type and dimensions follow from that layout.
+        Individual payload reads still check the file size and preserve raw values.
+        """
+        if self.shape != tuple(shape) or self.index.incomplete_frames:
+            raise BinaryHeadError('HEAD shape mismatch or incomplete saved frame')
+        self.time_axis.validate()
+        with self._lock:
+            if self._file.closed:
+                raise BinaryHeadError('binary-head source is closed')
+            size = os.fstat(self._file.fileno()).st_size
+            if any(r.data_offset + r.data_nbytes > size for r in self.index.records):
+                raise BinaryHeadError('truncated HEAD payload')
+
     def _read_record(self, record) -> NDArray:
         checkpoint()
         with self._lock:

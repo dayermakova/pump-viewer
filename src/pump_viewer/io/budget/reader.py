@@ -7,6 +7,7 @@ import re
 import struct
 import numpy as np
 from pump_viewer.io.mapped import mapped_array
+from pump_viewer.analysis.work import checkpoint
 
 
 class BudgetFormatError(ValueError):
@@ -90,7 +91,8 @@ class ListingBudgetReader:
                 raise BudgetFormatError(f'{self.path}: listing time differs from schedule {key}')
             records.append(BudgetRecord(*key, times.get(key, listed_time), terms(1), terms(0), totals(1), totals(0), str(self.path)))
         with self.path.open(encoding='ascii', errors='replace') as f:
-            for line in f:
+            for lineno, line in enumerate(f):
+                if lineno % 4096 == 0: checkpoint()
                 h = _HEADER.search(line)
                 if h:
                     finish()
@@ -213,6 +215,7 @@ class CellByCellBudgetSource:
             return struct.unpack(e+'i',read(f,4))[0]
         with self.path.open('rb') as f:
             while f.tell()<end:
+                if len(records) % 128 == 0: checkpoint()
                 s,p,text,c,r,l = struct.unpack(e+'ii16siii',read(f,36))
                 if (abs(l),r,c)!=self.shape or s<=0 or p<=0 or any(x<32 or x>126 for x in text):
                     raise BudgetFormatError(f'invalid header at offset {f.tell()-36}')

@@ -7,7 +7,7 @@ import logging
 import weakref
 import numpy as np
 import pyvista as pv
-from PySide6.QtCore import Qt, QTimer, QCoreApplication, QEvent
+from PySide6.QtCore import Qt, QTimer, QCoreApplication, QEvent, QThreadPool
 from PySide6.QtGui import QAction, QImage, QPainter, QColor, QFont, QFontDatabase
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QDockWidget, QLabel,
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 from pyvistaqt import QtInteractor
 from vtkmodules.vtkRenderingCore import vtkCellPicker
-from .model import open_scenario
+from .model import open_scenario, FIRST_SAVED_REFERENCE, reference_label
 from .coordinator import ViewerState, FrameCoordinator, Task
 from .view_defaults import default_vertical_exaggeration, choose_block_color_range
 from .geometry import map_grid, block_layer, set_values, decode_cell_id, pick_map
@@ -91,6 +91,21 @@ class MainWindow(QMainWindow):
         self._camera_observer = None
         self._interaction_observers = []
         self.resize(1500, 900)
+        self.setAcceptDrops(True)
+        self._opened_windows = []
+        self._opening_project = False
+        self._guided_pmwin = False
+        self._budget_deferred = False
+        self._budget_loading = False
+        self._budget_zones = None
+        self._preview_scale = False
+        self._preview_no_valid = False
+        self._block_build_pending = False
+        self._block_build_scheduled = False
+        self._scale_pool = QThreadPool(self)
+        self._scale_pool.setMaxThreadCount(1)
+        self.measurements_path = None
+        self._auto_observation = False
         self.state = ViewerState()
         self.source_args = None   # set by the CLI: paths for the stage-8 export worker
         self.baseline_path = None # set by the CLI: provenance of Δh (stage 9.3, EXP-02)
@@ -176,40 +191,49 @@ class MainWindow(QMainWindow):
         open_action = QAction('Open PMWIN', self)
         open_action.triggered.connect(self._open_project)
         toolbar.addAction(open_action)
+        file_menu = self.menuBar().addMenu('File')
+        open_action.setText('Open PMWIN folder…')
+        open_action.setShortcut('Ctrl+O')
+        file_menu.addAction(open_action)
+        natural_action = file_menu.addAction('Open PMWIN with reference heads…')
+        natural_action.triggered.connect(self._open_project_with_reference)
+        analysis_menu = self.menuBar().addMenu('Analysis')
+        export_menu = self.menuBar().addMenu('Export')
         mf6_action = QAction('Open MODFLOW 6', self)
         mf6_action.triggered.connect(self._open_mf6_project)
-        toolbar.addAction(mf6_action)
+        file_menu.addAction(mf6_action)
         disv_action = QAction("Open MF6 DISV", self)
         disv_action.triggered.connect(self._open_disv)
-        toolbar.addAction(disv_action)
+        file_menu.addAction(disv_action)
         compare_action = QAction("Compare MF6 scenarios", self)
         compare_action.triggered.connect(self._open_comparison)
-        toolbar.addAction(compare_action)
+        analysis_menu.addAction(compare_action)
         calibration_action = QAction("Calibration", self)
         calibration_action.triggered.connect(self._open_calibration)
-        toolbar.addAction(calibration_action)
+        analysis_menu.addAction(calibration_action)
         zone_action = QAction("Zone Budget", self)
         zone_action.triggered.connect(self._open_zonebudget)
-        toolbar.addAction(zone_action)
+        analysis_menu.addAction(zone_action)
         mp_action = QAction("MODPATH 7", self)
         mp_action.triggered.connect(self._open_modpath)
-        toolbar.addAction(mp_action)
+        analysis_menu.addAction(mp_action)
         gis_action = QAction("Contours / GIS", self)
         gis_action.triggered.connect(self._open_gis)
-        toolbar.addAction(gis_action)
+        analysis_menu.addAction(gis_action)
         report_action = QAction("PDF Report", self)
         report_action.triggered.connect(self._open_report)
-        toolbar.addAction(report_action)
+        analysis_menu.addAction(report_action)
         diag_action = QAction("Diagnostics", self)
         diag_action.triggered.connect(self._open_diagnostics)
-        toolbar.addAction(diag_action)
+        analysis_menu.addAction(diag_action)
         run_action = QAction("Run MODFLOW", self)
         run_action.triggered.connect(self._run_modflow)
-        toolbar.addAction(run_action)
+        analysis_menu.addAction(run_action)
         for label, mode in [('Export map PNG', 'map'), ('Export 3D PNG', 'block'), ('Export section PNG', 'section')]:
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
-            toolbar.addAction(action)
+            export_menu.addAction(action)
+        export_menu.addAction('Export animation / video…').triggered.connect(self._open_video_export)
         toolbar.addSeparator()
         toolbar.addWidget(QLabel('  Data: '))
         self.mode_box = QComboBox()
@@ -218,13 +242,13 @@ class MainWindow(QMainWindow):
         self.mode_box.currentIndexChanged.connect(self._change_mode)
         self.mode_box.activated.connect(self._change_mode)
         toolbar.addWidget(self.mode_box)
-        toolbar.addWidget(QLabel('  Component: '))
+        self.component_label = QLabel('  Component: '); toolbar.addWidget(self.component_label)
         self.component_box = QComboBox()
         self.component_box.setObjectName('transport_component')
         self.component_box.setEnabled(False)
         self.component_box.activated.connect(self._component_chosen)
         toolbar.addWidget(self.component_box)
-        toolbar.addWidget(QLabel('  Units: '))
+        self.units_label = QLabel('  Units: '); toolbar.addWidget(self.units_label)
         self.units_box = QComboBox()
         self.units_box.setMinimumContentsLength(12)
         self.units_box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -415,7 +439,7 @@ class MainWindow(QMainWindow):
         self.slider.sliderPressed.connect(lambda: self.playback.manual_seek(self.slider.value()))
         self.prev_button.clicked.connect(lambda: self.playback.step(-1))
         self.next_button.clicked.connect(lambda: self.playback.step(+1))
-        self.play_button.clicked.connect(self.playback.toggle)
+        self.play_button.clicked.connect(self._toggle_fixed_playback)
         self.stop_button.clicked.connect(self.playback.stop)
         self.speed_box.currentIndexChanged.connect(lambda _i: self.playback.set_speed(self.speed_box.currentData()))
         self.loop_box.toggled.connect(self.playback.set_loop)
@@ -479,6 +503,7 @@ class MainWindow(QMainWindow):
             lambda shown: self._refresh_section() if shown and getattr(self, '_section_dirty', False) else None)
         self.budget_dock.visibilityChanged.connect(lambda shown: self._sync_budget_to_display() if shown else None)
         self.particle_dock.setFeatures(self.particle_dock.features() & ~QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        self.particle_panel.enabled.toggled.connect(self._particle_budget_requested)
         self.observation_dock = QDockWidget('Observations', self)
         self.observation_dock.setObjectName('observation_dock')
         self.observation_panel = ObservationPanel(self)
@@ -519,6 +544,15 @@ class MainWindow(QMainWindow):
         for d in (self.project_dock, self.selection_dock, self.layers_dock):
             view_menu.addAction(d.toggleViewAction())
         view_menu.addSeparator()
+        for dock in self.bottom_docks():
+            action = view_menu.addAction(dock.windowTitle())
+            action.triggered.connect(lambda checked=False, d=dock: self._show_work_panel(d))
+        analysis_menu.addSeparator()
+        analysis_menu.addAction('Observations / cell time series').triggered.connect(lambda: self._show_work_panel(self.observation_dock))
+        analysis_menu.addAction('Import measured heads CSV…').triggered.connect(self._import_measurements)
+        analysis_menu.addAction('Water budget').triggered.connect(lambda: self._show_work_panel(self.budget_dock))
+        analysis_menu.addAction('Wells / drains at displayed step').triggered.connect(self._show_flow_cells)
+        view_menu.addSeparator()
         for b in (self.max_map_button, self.max_block_button, self.collapse_button):
             act = view_menu.addAction(b.toolTip()); act.triggered.connect(b.toggle)
         help_menu = self.menuBar().addMenu('Help')
@@ -535,7 +569,7 @@ class MainWindow(QMainWindow):
         self._series_pending = None
         self.series_timings = []   # (key, seconds, cached) for the report
 
-        self.statusBar().showMessage('Open a PMWIN model')
+        self.statusBar().showMessage('File → Open PMWIN folder… or drop a model folder here.')
         self.map_plot.enable_parallel_projection()
         self.map_plot.view_xy()
         self._map_picking_enabled = False
@@ -607,11 +641,149 @@ class MainWindow(QMainWindow):
             except (AttributeError, RuntimeError):
                 pass
 
+    def _displayed_totim(self):
+        if self.pump is None:
+            return None
+        if self.bundle is not None:
+            return self.bundle.totim
+        return self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim
+
+    def _show_work_panel(self, dock):
+        if self.pump is None:
+            QMessageBox.information(self, 'Open a model first', 'Choose File → Open PMWIN folder…')
+            return
+        self.collapse_button.setChecked(False)
+        dock.show(); dock.raise_()
+        if dock is self.section_dock:
+            self._refresh_section()
+        if dock is self.budget_dock:
+            self._sync_budget_to_display()
+        if dock is self.particle_dock and self._budget_deferred:
+            self._ensure_budget()
+
+        if dock is self.observation_dock and self.observation_panel.series is None:
+            points = [pt for pt in self.observation_panel.visible_points() if pt.inside and pt.layer is not None]
+            if not points:
+                self.observation_panel.layer_box.setCurrentIndex(0)
+                points = [pt for pt in self.observation_panel.visible_points() if pt.inside and pt.layer is not None]
+            if points:
+                self.observation_panel.select_point(points[0].id)
+            else:
+                if self.state.selected_cell is None and self.bundle is not None:
+                    k = self.state.primary_layer
+                    from pump_viewer.qc import field_validity
+                    cells = np.argwhere(field_validity(self.pump, self.bundle.heads).valid[k])
+                    if len(cells):
+                        i,j = cells[len(cells)//2]
+                        self.select_cell(k,int(i),int(j))
+                if self.state.selected_cell is not None:
+                    self.plot_selected_cell()
+
+    def _ensure_budget(self):
+        """Index classic CBC only on demand; keep the loaded model usable on cancel."""
+        if not self._budget_deferred:
+            return self.budget_panel.project is not None
+        if self._budget_loading or self._closing or self.pump is None:
+            return False
+        from .background import LoadDialog
+        from pump_viewer.analysis.work import checkpoint
+        from pump_viewer.io.budget import BudgetProject
+        pump, zones = self.pump, self._budget_zones
+        def load():
+            checkpoint('Reading listing and indexing cell-by-cell budget…')
+            return BudgetProject.from_dataset(pump, zones_path=zones)
+        def dispose(project):
+            if project.cbc is not None:
+                project.cbc.close()
+        self._budget_loading = True
+        self.budget_panel.status.setText('Loading water budget…')
+        dialog = LoadDialog(self, load, dispose)
+        dialog.setWindowTitle('Opening water budget')
+        try:
+            project = dialog.load()
+            if project is None:
+                self.budget_panel.status.setText('Budget loading cancelled. Reopen Water budget to retry.')
+                return False
+            self._budget_deferred = False
+            self.budget_panel.set_project(project)
+            self._sync_budget_to_display()
+            self.particle_panel.refresh()
+            return True
+        except Exception as exc:
+            self.budget_panel.status.setText('Cannot load water budget: ' + str(exc))
+            self.statusBar().showMessage('Cannot load water budget: ' + str(exc))
+            return False
+        finally:
+            self._budget_loading = False
+            dialog.deleteLater()
+
+    def _particle_budget_requested(self, enabled):
+        if enabled and self._budget_deferred:
+            self._ensure_budget()
+            self.particle_panel.refresh()
+
+    def _clear_flow_cells(self):
+        if getattr(self, '_flow_cells_key', None) is not None:
+            self.map_plot.remove_actor('saved_wells', render=False)
+            self.map_plot.remove_actor('saved_drains', render=False)
+            self._flow_cells_key = None
+
+    def _show_flow_cells(self):
+        if self.bundle is not None and self._budget_deferred and not self._ensure_budget():
+            return
+        project = getattr(self.budget_panel, 'project', None)
+        cbc = getattr(project, 'cbc', None)
+        if self.bundle is None or cbc is None or getattr(cbc, 'domain_only', False):
+            QMessageBox.information(self, 'Wells / drains', 'Open a model with saved cell-by-cell budget (CBC) results.')
+            return
+        self.playback.interrupt()
+        k = self.state.primary_layer
+        tp = self.pump.heads.time_axis.by_index(self.bundle.time_index)
+        key = (tp.kstp, tp.kper)
+        if key not in cbc.keys:
+            QMessageBox.information(self, 'Wells / drains', 'No saved CBC at the displayed time. Choose another saved step.')
+            return
+        idx = cbc.keys.index(key)
+        from .background import LoadDialog
+        def read():
+            groups = {'saved_wells': [], 'saved_drains': []}
+            for term in cbc.get_terms(idx):
+                name = str(term).strip().upper()
+                group = 'saved_wells' if name in ('WELLS', 'WEL') else 'saved_drains' if name in ('DRAINS','DRN') else None
+                if group:
+                    groups[group].extend(np.argwhere(cbc.read_layer(idx,term,k)!=0).tolist())
+            return groups
+        dlg = LoadDialog(self,read,lambda result:None)
+        try:
+            groups = dlg.load()
+        except Exception as exc:
+            QMessageBox.warning(self, 'Cannot read well / drain flows', str(exc)); return
+        finally:
+            dlg.deleteLater()
+        if groups is None: return
+        self._clear_flow_cells()
+        self._flow_cells_key = (self.bundle.time_index,k)
+        counts = []
+        for name,color,label in [('saved_wells','#e8590c','WEL cells'),('saved_drains','#13a89e','DRN cells')]:
+            cells = sorted(set(map(tuple,groups[name])))
+            counts.append(f'{label}: {len(cells)}')
+            if cells:
+                xyz = np.array([(*self.pump.transform.model_to_world(*self.pump.transform.cell_center(i,j)),0.5) for i,j in cells])
+                self.map_plot.add_mesh(pv.PolyData(xyz),color=color,point_size=7,render_points_as_spheres=True,name=name,pickable=False,reset_camera=False,render=False)
+        self.map_plot.render()
+        QMessageBox.information(self, 'Saved well / drain flow cells', f'L{k+1}, TOTIM {tp.totim:g}: '+', '.join(counts)+'. Orange = WEL; teal = DRN. Markers are nonzero net CBC cells, not individual well IDs. They clear when the layer or saved time changes.')
+
+    def _open_video_export(self):
+        if self.pump is None:
+            QMessageBox.information(self, 'Open a model first', 'Choose File → Open PMWIN folder…')
+            return
+        self.animation_panel.open_export()
+
     def _open_diagnostics(self):
         from .diagnostics_dialog import DiagnosticsDialog
         source=self.source_args or {}
         project=source.get("modflow") or source.get("pmwin") or ""
-        time=self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim if self.pump is not None else None
+        time=self._displayed_totim()
         pmwin=bool(source.get("pmwin"))
         if not project and self.pump is not None:
             from pathlib import Path
@@ -621,6 +793,8 @@ class MainWindow(QMainWindow):
             if dis is not None: project=str(dis.parent); pmwin=True
             elif nam is not None: project=str(nam)
         dialog=DiagnosticsDialog(self,project=project,pmwin=pmwin,layer=self.state.primary_layer+1,time=time)
+        if project:
+            QTimer.singleShot(0, dialog.refresh)
         dialog.exec(); dialog.deleteLater()
 
     def _run_modflow(self):
@@ -637,15 +811,24 @@ class MainWindow(QMainWindow):
         project = source.get("modflow") or source.get("pmwin") or ""
         pmwin = bool(source.get("pmwin")); time = None
         if self.pump is not None:
-            time = self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim
+            time = self._displayed_totim()
             if not project:
-                from pathlib import Path
                 files = [Path(f) for f in self.pump.metadata.source_files]
                 dis = next((f for f in files if f.name.lower() == 'discret.dat'), None)
                 nam = next((f for f in files if f.suffix.lower() == '.nam'), None)
                 if dis is not None: project = str(dis.parent); pmwin = True
                 elif nam is not None: project = str(nam)
         dialog = ReportDialog(self, project=project, pmwin=pmwin, baseline=source.get("baseline") or "", layer=self.state.primary_layer+1, time=time)
+        if self.measurements_path:
+            dialog.obs.setText(self.measurements_path)
+        if self.pump is not None:
+            selected = self.state.selected_cell
+            dialog.row.setText(str(selected[1]+1 if selected else (self.pump.grid.nrow+1)//2))
+            dialog.step.setText(str(self.contour_step.value()))
+            budget = self.budget_panel.project
+            zone_source = getattr(budget, 'zone_source', None)
+            if zone_source and Path(zone_source).is_file():
+                dialog.zones.setText(str(zone_source))
         dialog.exec()
         dialog.deleteLater()
 
@@ -671,10 +854,13 @@ class MainWindow(QMainWindow):
                     project = str(nam)
                 elif dis is not None:
                     project = str(dis.parent); pmwin = True
-            time = self.pump.heads.time_axis.by_index(self.state.requested_time_index).totim
+            time = self._displayed_totim()
         if kind not in ('head', 'drawdown', 'concentration'):
             kind = 'head'
-        dialog = GISDialog(self, project=project, pmwin=pmwin, baseline=(source.get('baseline') or '') if kind == 'drawdown' else '', kind=kind, component=component, layer=self.state.primary_layer+1, time=time)
+        dialog = GISDialog(self, project=project, pmwin=pmwin, baseline=source.get('baseline') or '', kind=kind, component=component, layer=self.state.primary_layer+1, time=time)
+        if project:
+            dialog.step.setText(str(self.contour_step.value()))
+            QTimer.singleShot(0, dialog.refresh)
         dialog.exec()
         dialog.deleteLater()
 
@@ -697,7 +883,10 @@ class MainWindow(QMainWindow):
         from .calibration_dialog import CalibrationDialog
         source = self.source_args or {}
         dialog = CalibrationDialog(self, project=source.get("modflow") or source.get("pmwin") or "",
-                                   pmwin=bool(source.get("pmwin")))
+                                   pmwin=bool(source.get("pmwin")), time=self._displayed_totim(), layer=self.state.primary_layer+1)
+        if self.measurements_path:
+            dialog.observations.setText(self.measurements_path)
+            QTimer.singleShot(0, dialog.refresh)
         dialog.exec()
         dialog.deleteLater()
 
@@ -728,10 +917,11 @@ class MainWindow(QMainWindow):
         return plot, heading, detail
 
     def set_dataset(self, pump, baseline=None, mapping=None, *,
-                    initial_mode='head', initial_layer=0, initial_time_index=0):
+                    initial_mode='head', initial_layer=0, initial_time_index=0, prepared_budget=None):
         if self.pump is not None:
             raise RuntimeError('dataset replacement requires reopening the main window')
-        pump.validate()
+        if not self._guided_pmwin:
+            pump.validate()
         if initial_mode not in ('head', 'drawdown'):
             raise ValueError(f'Unknown data mode: {initial_mode}')
         if initial_mode == 'drawdown' and baseline is None:
@@ -768,7 +958,10 @@ class MainWindow(QMainWindow):
         self.project_tree.addTopLevelItem(QTreeWidgetItem([pump.metadata.name]))
         for k in range(pump.grid.nlay):
             self.project_tree.addTopLevelItem(QTreeWidgetItem([f'L{k+1}']))
-        self.project_tree.addTopLevelItem(QTreeWidgetItem(['Baseline: ' + ('provided' if baseline else 'absent')]))
+        self.project_tree.addTopLevelItem(QTreeWidgetItem([reference_label(baseline) if baseline else 'Baseline: absent']))
+        if baseline is not None and baseline.metadata.source_format == 'first-saved-reference':
+            self.mode_box.setItemText(1, 'Drawdown vs first saved (Δh)')
+            self.mode_box.setToolTip(reference_label(baseline))
         self._bind_transport()
         self.map_mesh = map_grid(pump)
         self.map_plot.add_mesh(
@@ -780,10 +973,16 @@ class MainWindow(QMainWindow):
         self._reset_map_camera()
         self._north_and_scale()
         self._reset_map_camera()
-        self._create_block()
+        self._block_build_pending = self._guided_pmwin and pump.grid.cell_count >= 100000
+        if self._block_build_pending:
+            self.block_title.setText('3D block — preparing after first map')
+        else:
+            self._create_block()
         self._apply_mode_defaults(initial_mode)
         self._update_scale_controls()
         self.section_panel.bind(pump)
+        if self._guided_pmwin:
+            self.section_panel.index.setValue((pump.grid.nrow+1)//2)
         if pump.metadata.source_format == "mf6-gwt":
             self.budget_panel.set_project(None)
             self.budget_panel.dataset = None
@@ -791,13 +990,42 @@ class MainWindow(QMainWindow):
             self.budget_panel.status.setText("GWT mass budget not supported; use flow window for water budget")
         else:
             self.budget_dock.setEnabled(True)
-            self.budget_panel.bind(pump)
+            if prepared_budget is None and self._guided_pmwin:
+                self._budget_deferred = True
+                self.budget_panel.dataset = pump
+                self.budget_panel.head_keys = {(p.kstp,p.kper):i for i,p in enumerate(pump.heads.time_axis.points)}
+                self.budget_panel.set_project(None)
+                self.budget_panel.status.setText('Open Water budget to load saved balance and CBC.')
+            elif prepared_budget is None:
+                self.budget_panel.bind(pump)
+            else:
+                project, error = prepared_budget
+                self.budget_panel.dataset = pump
+                self.budget_panel.head_keys = {(p.kstp,p.kper):i for i,p in enumerate(pump.heads.time_axis.points)}
+                self.budget_panel.set_project(project)
+                if error: self.budget_panel.status.setText('Budget unavailable: '+error)
         self.particle_panel.bind(pump)
         self._bind_observations(pump)
         tp = pump.heads.time_axis.by_index(initial_time_index)
         if self.budget_panel.project and (tp.kstp,tp.kper) in self.budget_panel.project.keys:
             self.budget_panel.sync_head((tp.kstp,tp.kper))
         self.request_frame(initial_time_index)
+        self._update_fixed_playback_controls()
+
+    def _finish_initial_block(self):
+        if self._closing or not self._block_build_pending:
+            return
+        self._block_build_pending = False
+        self.statusBar().showMessage('Preparing 3D geometry…')
+        try:
+            self._create_block()
+        except Exception as exc:
+            LOGGER.exception('Cannot build 3D block')
+            self.block_title.setText('3D block — unavailable')
+            self.block_subtitle.setText(str(exc))
+            self.statusBar().showMessage('Error | 3D preparation failed; map remains available: ' + str(exc))
+        self._update_fixed_playback_controls()
+        self._status_ready()
 
     def _create_block(self):
         self.block_plot.clear()
@@ -1022,6 +1250,8 @@ class MainWindow(QMainWindow):
     def _data_name_ru(self):
         if self.transport is not None:
             return self.transport.label
+        if self.state.data_mode == 'drawdown' and self.baseline is not None and self.baseline.metadata.source_format == 'first-saved-reference':
+            return f'Δh vs TOTIM {self.pump.heads.time_axis.by_index(0).totim:g}'
         return 'Δh' if self.state.data_mode == 'drawdown' else 'Head'
 
     def _quantity_title(self):
@@ -1055,6 +1285,12 @@ class MainWindow(QMainWindow):
         self._sync_units_controls()
         cats = self._qc_categories_present()
         notes = []
+        if self._preview_scale:
+            notes.append('Temporary colour scale: current saved frame only')
+        if self._preview_no_valid:
+            notes.append('No valid values in this layer at this time')
+        if self.state.data_mode == 'drawdown' and self.baseline is not None and self.baseline.metadata.source_format == 'first-saved-reference':
+            notes.append(reference_label(self.baseline))
         t = self.transport
         if t is not None and t.kind == 'concentration':
             banner += ' · MF6 GWT BETA' if t.component.metadata.get('format') == 'mf6-gwt' else ' · MT3DMS EXPERIMENTAL'
@@ -1077,6 +1313,10 @@ class MainWindow(QMainWindow):
             block_detail += f' | colour scale clipped: {clipped} cells outside the map range'
         if any('pv_source_cells' in m.field_data and int(m.field_data['pv_source_cells'][0])>m.n_cells for m in self.block_meshes):
             block_detail += ' | LOD: sampled original cells (display only)'
+        if self._preview_scale:
+            block_detail += ' | Temporary scale: current saved frame only'
+        if self._block_build_pending:
+            block_banner += ' — preparing after first map'
         self.block_title.setText(block_banner)
         self.block_subtitle.setText(block_detail)
 
@@ -1100,6 +1340,8 @@ class MainWindow(QMainWindow):
         self._clear_contours()
         self._contour_label_cache = None
         self._contour_label_texts = []
+        if self._guided_pmwin and self.playback.active:
+            return  # do not rebuild thousands of contours and VTK labels on each animation frame
         k = self.state.primary_layer
         if self.state.data_mode == 'drawdown':
             if bundle.drawdown is None:
@@ -1264,6 +1506,8 @@ class MainWindow(QMainWindow):
         self.request_frame(self.slider.sliderPosition())
 
     def _scale_scope_text(self):
+        if self._preview_scale:
+            return 'current saved frame only (fixed scale not ready)'
         if self.state.data_mode == 'head':
             return 'per layer, all saved times'
         labels = {'layer': 'per layer', 'global': 'global', 'manual': 'manual'}
@@ -1273,6 +1517,8 @@ class MainWindow(QMainWindow):
         return f'{scope}, {kind}'
 
     def _block_scale_scope(self):
+        if self._preview_scale:
+            return 'current saved frame only (fixed scale not ready)'
         if self.block_color_scope.currentData() == 'full':
             return 'All layers, all saved times (full range)'
         if not self.state.all_layers:
@@ -1311,13 +1557,19 @@ class MainWindow(QMainWindow):
         if (bundle.generation != self.state.generation or bundle.request_id != self.coordinator.sequence
                 or bundle.time_index != self.state.requested_time_index):
             return
+        if getattr(self, "_flow_cells_key", None) not in (None,(bundle.time_index,self.state.primary_layer)):
+            self._clear_flow_cells()
         self.bundle = bundle
         self.state = replace(self.state, displayed_time_index=bundle.time_index)
         tp = self.pump.heads.time_axis.by_index(bundle.time_index)
-        if self.budget_panel.isVisible() or not self.playback.active:
+        if (not self._guided_pmwin or self.budget_panel.project is not None) and (self.budget_panel.isVisible() or (not self._guided_pmwin and not self.playback.active)):
             if self.budget_panel.current_key != (tp.kstp,tp.kper):
                 self.budget_panel.sync_head((tp.kstp,tp.kper))
         self._render_bundle(bundle)
+        if self._block_build_pending and not self._block_build_scheduled and self._display_clim is not None:
+            self._block_build_scheduled = True
+            # Let the first map paint before constructing the large VTK block.
+            QTimer.singleShot(100, self, _weak_callback(self._finish_initial_block))
         if hasattr(self, 'animation'):
             self.animation.frame_changed(bundle)
         if self.playback.active:
@@ -1334,10 +1586,11 @@ class MainWindow(QMainWindow):
         if self.playback.active or (self.playback.state == PAUSED and
                                     not self.statusBar().currentMessage().startswith(('Computing', 'Error'))):
             self._playback_status()
-        if self._head_ranges is None and not self._head_scale_pending:
+        if self._head_ranges is None and not self._head_scale_pending and (not self._guided_pmwin or self.state.data_mode == "head"):
             self._start_head_scale()
         if self.baseline is not None and self._drawdown_ranges is None and not self._scale_pending and self.state.drawdown_scale_mode != 'manual':
-            self._start_scale()
+            if not self._guided_pmwin or self.state.data_mode == 'drawdown':
+                self._start_scale()
 
     def _render_bundle(self, bundle):
         if bundle.time_index != self.state.requested_time_index:
@@ -1356,9 +1609,27 @@ class MainWindow(QMainWindow):
         else:
             values, valid = bundle.heads, bundle.valid_mask
             clim = self._head_ranges[k] if self._head_ranges is not None else None
+        self._preview_scale = False
+        self._preview_no_valid = False
+        preview_full_range = None
         if clim is None:
-            self.statusBar().showMessage('Computing fixed ' + (self._drawdown_scale_label() if mode == 'drawdown' else f'L{k+1} ' + (self.transport.kind if self.transport is not None else 'head')) + ' scale')
-            return
+            if not self._guided_pmwin:
+                self.statusBar().showMessage('Computing fixed ' + (self._drawdown_scale_label() if mode == 'drawdown' else f'L{k+1} ' + (self.transport.kind if self.transport is not None else 'head')) + ' scale')
+                return
+            # Do not keep the map empty until a full-series scan completes.
+            # This range is never stored as a fixed scale or used for exports.
+            self._preview_scale = not self._fixed_scale_available()
+            layer_values = np.asarray(values[k])[valid[k]]
+            all_values = np.asarray(values)[valid]
+            self._preview_no_valid = not layer_values.size
+            if all_values.size:
+                preview_full_range = (float(all_values.min()), float(all_values.max()))
+            if mode == 'drawdown' and self.state.drawdown_scale_mode == 'global' and preview_full_range is not None:
+                clim = preview_full_range
+            elif layer_values.size:
+                clim = (float(layer_values.min()), float(layer_values.max()))
+            else:
+                clim = preview_full_range or (0., 1.)
         # Cosmetic only: keep physical values (including small negative drawdown)
         # unchanged, but avoid a meaningless '-0.00' on a two-decimal legend.
         if self.state.data_mode == 'drawdown' and -0.005 < clim[0] < 0.0:
@@ -1371,7 +1642,7 @@ class MainWindow(QMainWindow):
         # The all-layer block defaults to the selected map layer's range so
         # aquifer drawdown remains legible on the top surface and cut faces.
         # Full range is an explicit user choice.
-        full_range = None
+        full_range = preview_full_range
         if mode == 'head' and self._head_ranges:
             ranges = [r for r in self._head_ranges if r is not None]
             if ranges:
@@ -1397,7 +1668,9 @@ class MainWindow(QMainWindow):
         self.observation_panel.set_totim(bundle.totim)
         self._draw_contours(bundle)
         self.map_plot.render()
-        self.block_plot.render()
+        if not self._block_build_pending:
+            self.block_plot.render()
+        self._update_fixed_playback_controls()
         self._status_ready()
 
     def _status_ready(self):
@@ -1405,10 +1678,18 @@ class MainWindow(QMainWindow):
         message = self.statusBar().currentMessage()
         drawdown = self.state.data_mode == 'drawdown'
         scale_known = (self.state.drawdown_range is not None) if drawdown else (self._head_ranges is not None)
+        if self._guided_pmwin and self.bundle is not None:
+            if self._preview_scale and not message.startswith('Error'):
+                self.statusBar().showMessage(f'TOTIM {self.bundle.totim:g} displayed | Fixed scale is not ready; slider available')
+                return
+            if self._block_build_pending and not message.startswith('Error'):
+                self.statusBar().showMessage(f'TOTIM {self.bundle.totim:g} displayed | Preparing 3D geometry…')
+                return
         if not scale_known and message.startswith('Computing fixed'):
             return  # still scanning: keep the notice until the scale arrives
         if (message.startswith('Computing fixed') or message.startswith('Ready')
-                or message.startswith('Cancelled') or message in ('', 'Reading frame…')):
+                or message.startswith('Cancelled') or message.startswith('TOTIM ')
+                or message.startswith('Preparing 3D') or message in ('', 'Reading frame…')):
             lo, hi = self._display_clim if self._display_clim is not None else (None, None)
             if lo is None or self.bundle is None:
                 self.statusBar().showMessage('Ready')
@@ -1432,7 +1713,7 @@ class MainWindow(QMainWindow):
         self._head_task = task
         task.signals.ready.connect(self._head_scale_ready)
         task.signals.error.connect(self._head_scale_error)
-        self.coordinator.pool.start(task)
+        (self._scale_pool if self._guided_pmwin else self.coordinator.pool).start(task)
 
     def _is_current_task(self, attr, token):
         task = getattr(self, attr, None)
@@ -1485,7 +1766,7 @@ class MainWindow(QMainWindow):
         self._scale_task = task
         task.signals.ready.connect(self._scale_ready)
         task.signals.error.connect(self._scale_error)
-        self.coordinator.pool.start(task)
+        (self._scale_pool if self._guided_pmwin else self.coordinator.pool).start(task)
 
     def _scale_ready(self, payload):
         token, result = payload
@@ -1537,6 +1818,7 @@ class MainWindow(QMainWindow):
         if self.pump is None or index < 0:
             return
         self.playback.interrupt()
+        self._clear_flow_cells()
         self.state = replace(self.state, primary_layer=index)
         self._update_block_visibility()
         self.particle_panel.refresh()
@@ -1574,9 +1856,14 @@ class MainWindow(QMainWindow):
         self.state = replace(self.state, data_mode=mode)
         self._apply_mode_defaults(mode)
         self._update_scale_controls()
+        if self._guided_pmwin and mode == 'head' and self._head_ranges is None and not self._head_scale_pending:
+            self._start_head_scale()
         if mode == 'drawdown':
             self._update_drawdown_range(rerender=False)
+            if self._drawdown_ranges is None and not self._scale_pending and self.state.drawdown_scale_mode != 'manual':
+                self._start_scale()
         self._set_scalar_titles()
+        self._update_fixed_playback_controls()
         if self.bundle is not None:
             self._render_bundle(self.bundle)
         self._update_selection()
@@ -1643,7 +1930,7 @@ class MainWindow(QMainWindow):
     def _change_cut(self, enabled):
         self.state = replace(self.state, cutaway_enabled=enabled)
         self.cut_button.setText('¼ cut: on' if enabled else '¼ cut: off')
-        if self.pump is not None:
+        if self.pump is not None and not self._block_build_pending:
             self._create_block()
 
     def _map_point_picked(self, point, *args):
@@ -1844,7 +2131,7 @@ class MainWindow(QMainWindow):
     def _refresh_section(self):
         if self.pump is None or self._section_geometry is None:
             return
-        if self.playback.active and not self.section_panel.isVisible():
+        if (self.playback.active or self._guided_pmwin) and not self.section_panel.isVisible():
             self._section_dirty = True   # hidden tab: recomputed when shown
             return
         self._section_dirty = False
@@ -1909,7 +2196,7 @@ class MainWindow(QMainWindow):
                 else 'Waiting for robust head scale')
         else:
             message = self._section_scale_error_message or 'Waiting for fixed scale'
-        panel.canvas.quantity_label = _quantity_title_for(self) if getattr(self, 'transport', None) is not None else None
+        panel.canvas.quantity_label = _quantity_title_for(self) if getattr(self, 'transport', None) is not None else (self._data_name_ru()+', m' if mode=='drawdown' and self.baseline is not None and self.baseline.metadata.source_format=='first-saved-reference' else None)
         panel.canvas.set_data(self._section_profile,mode=mode,limits=limits,ve=self.state.ve,
                               step=self.contour_step.value(),ready=ready,message=message,
                               model_name=self._model_display_name(),time_unit=self._time_unit_ru(),scale_scope=scope)
@@ -1945,7 +2232,7 @@ class MainWindow(QMainWindow):
         self._section_head_scale_task = task
         task.signals.ready.connect(self._section_head_scale_ready)
         task.signals.error.connect(self._section_head_scale_error)
-        self.coordinator.pool.start(task)
+        (self._scale_pool if self._guided_pmwin else self.coordinator.pool).start(task)
 
     def _section_head_scale_ready(self, payload):
         self._section_head_scale_pending = False
@@ -1972,7 +2259,7 @@ class MainWindow(QMainWindow):
         self._section_scale_task = task
         task.signals.ready.connect(self._section_scale_ready)
         task.signals.error.connect(self._section_scale_error)
-        self.coordinator.pool.start(task)
+        (self._scale_pool if self._guided_pmwin else self.coordinator.pool).start(task)
 
     def _section_scale_ready(self, payload):
         self._section_scale_pending = False
@@ -2027,37 +2314,131 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, 'Cannot open MF6 model', str(exc))
 
     def _open_project(self):
-        directory = QFileDialog.getExistingDirectory(self, 'Open PMWIN directory')
+        directory = QFileDialog.getExistingDirectory(self, 'Choose PMWIN project folder')
+        if directory:
+            self.open_pmwin_folder(directory)
+
+    def _open_project_with_reference(self):
+        directory = QFileDialog.getExistingDirectory(self, 'Choose PMWIN project folder')
         if not directory:
             return
-        path, _ = QFileDialog.getOpenFileName(
-            self, 'Optional natural baseline (Cancel for none)', directory,
-            'Head data (*.npz *.hds *.bin *.dat);;All files (*)'
-        )
-        try:
-            pump, base, mapping = open_scenario(directory, path or None)
-            if self.pump is None:
-                self.set_dataset(pump, base, mapping)
+        path, _ = QFileDialog.getOpenFileName(self, 'Choose independent reference heads', directory,
+            'Head data (*.npz *.hds *.bin *.dat);;All files (*)')
+        if path:
+            self.open_pmwin_folder(directory, path)
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls() and any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dropEvent(self, event):
+        local = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        if not local:
+            return
+        event.acceptProposedAction()
+        self.open_pmwin_folder(local[0])
+
+    def open_pmwin_folder(self, directory, reference=FIRST_SAVED_REFERENCE, *,
+                          initial_mode='head', initial_layer=0, initial_totim=None,
+                          budget_zones=None, raise_errors=False):
+        if self._opening_project:
+            return False
+        directory = Path(directory).expanduser().absolute()
+        if directory.is_file():
+            directory = directory.parent
+        # PMWIN projects sometimes keep the calculation in a data subfolder.
+        def ready(p):
+            return (p/'discret.dat').is_file() and (p/'bas.dat').is_file() and any((p/n).is_file() for n in ('heads.dat','last_heads.bin'))
+        if not ready(directory):
+            candidates = [p for p in directory.iterdir() if p.is_dir() and ready(p)] if directory.is_dir() else []
+            if len(candidates) == 1:
+                directory = candidates[0]
             else:
-                window = MainWindow(pump, base, mapping)
+                text = ('Select the folder containing discret.dat, bas.dat and heads.dat (or last_heads.bin). '
+                        'For several model folders, choose the exact folder of the calculation.')
+                if raise_errors:
+                    raise ValueError(text)
+                QMessageBox.warning(self, 'Choose a calculated PMWIN folder', text)
+                return False
+        self._opening_project = True
+        window = None
+        result = None
+        bound = False
+        try:
+            from .background import load_scenario
+            from .model import open_scenario
+            from pump_viewer.analysis.work import checkpoint
+            from pump_viewer.cli import _time_index
+            self.statusBar().showMessage('Opening PMWIN model…')
+            def prepare():
+                checkpoint('Reading PMWIN grid and saved heads…')
+                return open_scenario(directory, reference)
+            result = load_scenario(self, prepare)
+            if result is None:
+                self.statusBar().showMessage('Model opening cancelled')
+                return False
+            pump, base, mapping = result
+            if not 0 <= initial_layer < pump.grid.nlay:
+                raise ValueError(f'Layer {initial_layer+1} outside 1..{pump.grid.nlay}')
+            index = len(pump.heads.time_axis)-1 if initial_totim is None else _time_index(pump.heads.time_axis, initial_totim)
+            window = self if self.pump is None else MainWindow()
+            window._guided_pmwin = True
+            window._budget_zones = budget_zones
+            window.source_args = dict(pmwin=str(directory), modflow=None, baseline=str(reference) if reference is not None else None)
+            window.baseline_path = window.source_args['baseline']
+            window.collapse_button.setChecked(True)
+            window.statusBar().showMessage('Preparing first saved map…')
+            window.set_dataset(pump, base, mapping, initial_mode=initial_mode,
+                               initial_layer=initial_layer, initial_time_index=index)
+            bound = True
+            window.setWindowTitle(f'{window._model_display_name()} — Pump Viewer {__display_version__}')
+            screen = window.screen()
+            if screen is not None:
+                area = screen.availableGeometry()
+                window.resize(min(1440,area.width()),min(850,area.height()))
+            window.component_box.hide(); window.component_label.hide()
+            window.units_box.hide(); window.units_label.hide()
+            window.collapse_button.setChecked(True)
+            if window is not self:
+                self._opened_windows.append(window)
+                window._project_owner = weakref.ref(self)
                 window.show()
-                self._other_window = window
+            return True
         except Exception as exc:
-            QMessageBox.critical(self, 'Cannot open model', str(exc))
+            if result is not None and not bound:
+                if window is not None and window.pump is not None:
+                    window.close()
+                else:
+                    for ds in result[:2]:
+                        if ds is not None:
+                            ds.close()
+            LOGGER.exception('Cannot open PMWIN model')
+            if raise_errors:
+                raise
+            QMessageBox.critical(self, 'Cannot open PMWIN model',
+                f'Check that the folder contains a completed calculation and readable files.\n\n{exc}')
+            return False
+        finally:
+            self._opening_project = False
 
     def _export_dialog(self, view):
+        if view == 'section' and self.pump is not None:
+            self._show_work_panel(self.section_dock)
         if self.bundle is None:
             QMessageBox.warning(self, 'No frame', 'No displayed frame to export')
             return
         name, _ = QFileDialog.getSaveFileName(self, 'Export PNG', f'pump_{view}.png', 'PNG (*.png)')
         if name:
-            if view == 'section':
-                try:
-                    self.export_png(name, view)
-                except Exception as exc:
-                    QMessageBox.warning(self, 'Export section', str(exc))
-            else:
+            if not name.lower().endswith('.png'):
+                name += '.png'
+            try:
                 self.export_png(name, view)
+                self.statusBar().showMessage('Image saved: '+name)
+            except Exception as exc:
+                QMessageBox.warning(self, 'Cannot export image',
+                    'Wait for the displayed frame and fixed colour scale. For a section, choose a line first.\n\n'+str(exc))
 
     def export_png(self, path, view='map', size=None):
         if view == 'particles':
@@ -2073,6 +2454,8 @@ class MainWindow(QMainWindow):
             size = (1920, 1080)
         if self.bundle is None:
             raise RuntimeError('cannot export without a displayed frame')
+        if view == 'block' and self._guided_pmwin and (self._block_build_pending or not self.block_meshes):
+            raise RuntimeError('3D geometry is not ready yet')
         if self.state.data_mode == 'head' and self._head_ranges is None:
             raise RuntimeError('per-layer head scale not available yet')
         if self.state.data_mode == 'drawdown' and self.state.drawdown_range is None:
@@ -2151,6 +2534,7 @@ class MainWindow(QMainWindow):
             'time_unit': self._time_unit_ru(),
             'layer': self.state.primary_layer + 1,
             'data_mode': self.state.data_mode,
+            'reference': reference_label(self.baseline) if self.state.data_mode == 'drawdown' else None,
             'color_range': self._block_clim if view == 'block' else self._display_clim,
             'block_scope': ('all' if self.state.all_layers else 'selected') if view == 'block' else None,
             'block_color_scale': self.block_color_scope.currentData() if view == 'block' else None,
@@ -2197,6 +2581,48 @@ class MainWindow(QMainWindow):
         self.observation_panel.bind(files, pump.grid.nlay)
         self.observation_panel.set_layer_filter(self.state.primary_layer)
         self._draw_observation_markers()
+
+    def _import_measurements(self):
+        if self.pump is None:
+            QMessageBox.information(self, 'Open a model first', 'Open a calculated model before importing measured heads.')
+            return
+        path, _ = QFileDialog.getOpenFileName(self, 'Measured heads CSV (id, layer, row, column, totim, observed)',
+                                              str(self._project_directory(self.pump) or Path.home()), 'CSV (*.csv)')
+        if not path:
+            return
+        try:
+            from pump_viewer.io.observations.calibration import read_csv
+            from pump_viewer.io.observations import ObservationFile, ObservationPoint
+            from collections import defaultdict
+            groups = defaultdict(list)
+            g = self.pump.grid
+            for r in read_csv(path):
+                k,i,j = r.layer-1,r.row-1,r.column-1
+                if not (0<=k<g.nlay and 0<=i<g.nrow and 0<=j<g.ncol):
+                    raise ValueError(f'{r.id}: cell outside the model')
+                if not r.id or not np.isfinite(r.totim) or not np.isfinite(r.observed):
+                    raise ValueError('Each measurement must have an ID, finite TOTIM and measured head')
+                groups[(r.id,k,i,j)].append(r)
+            if not groups:
+                raise ValueError('No measurements in CSV')
+            xe=np.r_[0.,np.cumsum(g.delr)]; ye=np.r_[0.,np.cumsum(g.delc)]
+            points=[]
+            for n,((name,k,i,j), rows) in enumerate(groups.items()):
+                rows=sorted(rows,key=lambda r:r.totim)
+                if len({r.totim for r in rows})!=len(rows): raise ValueError(f'{name}: duplicate measurement time')
+                x=(xe[j]+xe[j+1])/2; y=ye[-1]-(ye[i]+ye[i+1])/2
+                points.append(ObservationPoint(f'csv:{n}',name,'head',k,i,j,float(x),float(y),
+                    times=np.array([r.totim for r in rows]),observed=np.array([r.observed for r in rows]),source=path))
+            self.measurements_path=path
+            self.observation_files=[f for f in self.observation_files if not f.metadata.get('measurement_csv')]
+            self.observation_files.insert(0,ObservationFile('head',path,'ok',tuple(points),Path(path).stat().st_size,len(points),metadata={'measurement_csv':True}))
+            self.observation_panel.bind(self.observation_files,g.nlay)
+            self._draw_observation_markers()
+            self.observation_panel.layer_box.setCurrentIndex(0)
+            self._show_work_panel(self.observation_dock)
+            self.observation_panel.select_point(points[0].id)
+        except Exception as exc:
+            QMessageBox.warning(self, 'Cannot import measurements', str(exc))
 
     def _observation_world_xy(self, pt):
         return self.pump.transform.model_to_world(pt.x, pt.y)
@@ -2260,6 +2686,8 @@ class MainWindow(QMainWindow):
         if pt is None:
             return
         self.observation_dock.raise_()
+        if pt.kind == 'head' and pt.has_observed and self.state.data_mode == 'drawdown':
+            self.mode_box.setCurrentIndex(self.mode_box.findData('head'))
         if not pt.inside:
             self.observation_panel.show_message(pt.name, 'Point outside the model grid: no model values')
             return
@@ -2299,6 +2727,8 @@ class MainWindow(QMainWindow):
         self._obs_selected = None
         self._draw_observation_selection()
         self.observation_panel.select_point(None, emit=False)   # a cell plot is not a point plot
+        if self._guided_pmwin:
+            self.collapse_button.setChecked(False)
         self.observation_dock.raise_()
         self.request_series(*self.state.selected_cell)
 
@@ -2313,12 +2743,17 @@ class MainWindow(QMainWindow):
         """Background read of all stored steps; the last request wins."""
         import time
         mode = self._series_mode()
+        if point is not None and (self._guided_pmwin or point.has_observed):
+            if point.kind == 'head': mode = 'head'
+            elif point.kind == 'drawdown' and self.baseline is not None: mode = 'drawdown'
         self._series_request += 1
         req = self._series_request
         from pump_viewer.analysis.timeseries import quantity_name
         where = 'land surface' if mode == 'subsidence' else f'L{k + 1}'
         title = (f'{point.name} | {point.kind} | ' if point is not None else 'Cell ') + \
                 f'{where} R{i + 1} C{j + 1} | {quantity_name(mode)}'
+        if mode == 'drawdown' and self.baseline is not None:
+            title += ' | ' + reference_label(self.baseline)
         key = SeriesCache.key(self.pump, k, i, j, mode, self.baseline)
         cached = self._series_cache.get(key)
         if cached is not None:
@@ -2362,11 +2797,44 @@ class MainWindow(QMainWindow):
 
     # -- Time playback (V1 stage 3) ----------------------------------------
     def _sync_budget_to_display(self):
-        if self.pump is None or self.bundle is None:
+        if self.pump is None or self._closing:
+            return
+        if self._budget_deferred:
+            if self._opening_project or self._budget_loading or getattr(self, '_bottom_collapsed', False):
+                return
+            if not self._ensure_budget():
+                return
+        if self.bundle is None or self.budget_panel.project is None:
             return
         tp = self.pump.heads.time_axis.by_index(self.bundle.time_index)
         if self.budget_panel.current_key != (tp.kstp, tp.kper):
             self.budget_panel.sync_head((tp.kstp, tp.kper))
+
+    def _fixed_scale_available(self):
+        if self.state.data_mode == 'head':
+            return self._head_ranges is not None and self._head_ranges[self.state.primary_layer] is not None
+        return self.state.drawdown_range is not None
+
+    def _fixed_playback_ready(self):
+        return (not self._guided_pmwin or (self.bundle is not None and self._fixed_scale_available()
+                and not self._block_build_pending))
+
+    def _update_fixed_playback_controls(self):
+        if self._guided_pmwin:
+            ready = self._fixed_playback_ready()
+            self.play_button.setEnabled(self.playback.can_play and ready)
+            if hasattr(self, 'animation_panel'):
+                self.animation_panel.play_all.setEnabled(ready)
+            if not ready:
+                self.play_button.setToolTip('Wait for fixed colour scale and 3D preparation; use the slider meanwhile')
+            elif not self.playback.active:
+                self.play_button.setToolTip('Play')
+
+    def _toggle_fixed_playback(self):
+        if self.playback.active or self._fixed_playback_ready():
+            self.playback.toggle()
+        else:
+            self.statusBar().showMessage('Wait for the fixed colour scale before animation. The slider remains available.')
 
     def _set_playback_enabled(self, enabled):
         for w in (self.prev_button, self.play_button, self.stop_button, self.next_button,
@@ -2400,6 +2868,8 @@ class MainWindow(QMainWindow):
         if b is not None:
             text += (f' | {self.playback.speed} steps/s | frame {b.time_index + 1}/{n} | '
                      f'TOTIM {b.totim:g} {self._time_unit_ru()}')
+        if self._guided_pmwin and self.playback.active:
+            text += ' | contours restored on pause'
         self.statusBar().showMessage(text)
 
     def _playback_state(self, state):
@@ -2426,6 +2896,8 @@ class MainWindow(QMainWindow):
             self.particle_panel.refresh()
             if getattr(self, '_section_dirty', False):
                 self._refresh_section()
+            if self._guided_pmwin:
+                self._draw_contours(self.bundle); self.map_plot.render()
         if state in (PLAYING, BUFFERING, PAUSED):
             self._playback_status()
         elif state == STOPPED:
@@ -2703,6 +3175,8 @@ class MainWindow(QMainWindow):
         self._bottom_collapsed = bool(collapsed)
         if not collapsed and docks:
             self.fit_bottom_share()
+            if self._guided_pmwin and self._budget_deferred and self.budget_panel.isVisible() and not self._opening_project:
+                QTimer.singleShot(0, self, _weak_callback(self._sync_budget_to_display))
         self.collapse_button.setText('▸ Panels' if collapsed else '▾ Panels')
         self._bottom_collapsed = bool(collapsed)
 
@@ -3100,6 +3574,7 @@ class MainWindow(QMainWindow):
             if task is not None and getattr(task,'cancel',None) is not None: task.cancel.set()
         if self._series_pending is not None: self._series_pending[0].cancel.set()
         self.coordinator.shutdown()
+        self._scale_pool.waitForDone()
         # Workers are joined; discard stale queued callbacks before closing data.
         for attr in ('_head_task', '_scale_task', '_section_head_scale_task', '_section_scale_task', '_series_pending'):
             setattr(self, attr, None)
@@ -3115,6 +3590,12 @@ class MainWindow(QMainWindow):
         self.map_plot.close()
         self.block_plot.close()
         super().closeEvent(event)
+        owner_ref = getattr(self, '_project_owner', None)
+        if owner_ref is not None and event.isAccepted():
+            owner = owner_ref()
+            if owner is not None and self in owner._opened_windows:
+                owner._opened_windows.remove(self)
+            self.deleteLater()
         if self.transport is not None and event.isAccepted():
             # MT-06 / 9.6D stress: a closed linked window must not stay registered in its flow
             # window (it kept the whole window, its plotters and signal closures alive per cycle).

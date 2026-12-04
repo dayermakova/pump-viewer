@@ -187,30 +187,25 @@ def test_map_contour_labels_sample_large_level_sets():
 
 
 def test_cli_passes_initial_mode_layer_saved_time_to_window(monkeypatch):
-    """Exercise the interactive CLI route without requiring a Qt installation."""
+    """Exercise the interactive CLI delegation without a Qt installation."""
     import sys
-    from pump_viewer.ui import model
     calls = []
-    axis = [1., 4., 180.]
-    time_axis = type('Axis', (), {
-        '__len__': lambda self: len(axis),
-        'by_index': lambda self, i: SimpleNamespace(totim=axis[i])})()
-    pump = SimpleNamespace(grid=SimpleNamespace(nlay=5),
-                           heads=SimpleNamespace(time_axis=time_axis))
-    base, mapping = object(), object()
-    monkeypatch.setattr(model, 'open_scenario', lambda *args: (pump, base, mapping))
-    app = SimpleNamespace(exec=lambda: 0)
+    app = SimpleNamespace(exec=lambda: 0, processEvents=lambda: calls.append('paint'))
     qt = SimpleNamespace(instance=lambda: app)
     monkeypatch.setitem(sys.modules, 'PySide6.QtWidgets', SimpleNamespace(QApplication=qt))
     monkeypatch.setitem(sys.modules, 'PySide6.QtCore', SimpleNamespace(QTimer=object()))
     monkeypatch.setitem(sys.modules, 'pyvista', SimpleNamespace(OFF_SCREEN=False))
 
-    def window(*args, **kwargs):
+    def load(*args, **kwargs):
         calls.append((args, kwargs))
-        return SimpleNamespace(show=lambda: calls.append('show'))
+        return True
+
+    def window(*args, **kwargs):
+        assert not args and not kwargs  # shell is constructed before model loading
+        return SimpleNamespace(show=lambda: calls.append('show'), open_pmwin_folder=load)
 
     monkeypatch.setitem(sys.modules, 'pump_viewer.ui.main_window', SimpleNamespace(MainWindow=window))
     assert main(['--pmwin', 'fixture', '--baseline', 'fixture.npz',
                  '--mode', 'drawdown', '--layer', '3', '--totim', '180']) == 0
-    assert calls == [((pump, base, mapping), dict(initial_mode='drawdown',
-                      initial_layer=2, initial_time_index=2)), 'show']
+    assert calls == ['show', 'paint', (('fixture', 'fixture.npz'), dict(initial_mode='drawdown',
+                      initial_layer=2, initial_totim=180., budget_zones=None, raise_errors=True)), 'show']
