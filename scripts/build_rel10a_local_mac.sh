@@ -4,6 +4,8 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || { echo 'Native macOS arm64 required'; exit 2; }
 PYTHON=${PYTHON:-python}
+# Historical REL-1.0-A script: never mislabel a stable executable as beta.
+"$PYTHON" -c 'from pathlib import Path; import sys; sys.path.insert(0,"build"); import rc_tools; sys.exit(0 if rc_tools.version()=="0.10.0" and rc_tools.release_channel()=="beta" else 1)' || { echo 'Historical 0.10.x build only; use scripts/release_100.py for 1.0.0'; exit 2; }
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/pv-rel10a-local.XXXXXXXX")
 echo "LOCAL ONLY — NOT FOR DISTRIBUTION. LIC-02 remains pending."
 echo "WORK=$WORK"

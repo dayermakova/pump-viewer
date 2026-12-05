@@ -148,7 +148,7 @@ def test_k_all_layers_default_and_scope(qtbot, datasets):
     win = MainWindow(pump)
     qtbot.addWidget(win)
     try:
-        assert win.windowTitle() == 'Pump Viewer 0.10.0 beta'
+        assert win.windowTitle() == 'Pump Viewer 1.0.0'
         assert win.state.all_layers and win.state.ve == 20.0
         assert win.block_color_scope.currentData() == 'map'
         assert len(win.block_meshes) == 2

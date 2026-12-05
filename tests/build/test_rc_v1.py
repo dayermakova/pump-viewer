@@ -10,20 +10,22 @@ sys.path.insert(0, str(ROOT / "build"))
 import rc_tools  # noqa: E402
 
 
-def test_single_version_0_10_0_beta():
+def test_single_version_1_0_0():
     import tomllib
     from pump_viewer import __version__
-    assert rc_tools.version() == __version__ == "0.10.0"
-    assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"] == "0.10.0"
+    assert rc_tools.version() == __version__ == "1.0.0"
+    assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"] == "1.0.0"
     assert '"CFBundleShortVersionString": product_version()' in (ROOT / "build/pump_viewer.spec").read_text()
 
 
 def test_artifact_names(monkeypatch):
+    monkeypatch.delenv("PV_CANDIDATE", raising=False)
+    assert rc_tools.artifact_name().startswith("PumpViewer-1.0.0-"+rc_tools.platform_tag())
     monkeypatch.setenv("PV_CANDIDATE", "beta")
     name = rc_tools.artifact_name()
-    assert name.startswith("PumpViewer-0.10.0-beta-")
+    assert name.startswith("PumpViewer-1.0.0-beta-")
     assert name.endswith((".dmg", ".zip"))
-    monkeypatch.setenv("PV_CANDIDATE", "v0.10.0")
+    monkeypatch.setenv("PV_CANDIDATE", "v1.0.0")
     with pytest.raises(SystemExit):
         rc_tools.candidate()
 

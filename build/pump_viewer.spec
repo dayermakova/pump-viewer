@@ -17,7 +17,7 @@ if not (ROOT / "pyproject.toml").is_file():
 # Import the same policy used by the final distribution audit.
 sys.path.insert(0, str(ROOT / "build"))
 from rc_tools import (MACOS_BUNDLE_IDENTIFIER, MACOS_MINIMUM, macos_bundle_identifier,
-                      filter_qt_gpl_toc, filter_readline_toc, filter_qt_pdf_toc, version as product_version)
+                      filter_qt_gpl_toc, filter_readline_toc, filter_qt_pdf_toc, version as product_version, release_channel as product_channel)
 
 FONT = ROOT / "assets" / "fonts" / "DejaVuSans.ttf"
 ENTRY = ROOT / "build" / "frozen_entry.py"
@@ -151,7 +151,7 @@ if sys.platform == "darwin":
             "CFBundleDisplayName": "Pump Viewer",
             "CFBundleShortVersionString": product_version(),
             "CFBundleVersion": product_version(),
-            "PumpViewerReleaseChannel": "beta",
+            "PumpViewerReleaseChannel": product_channel(),
             "LSMinimumSystemVersion": MACOS_MINIMUM,
             # PyInstaller defaults to background-only for console=True.
             # Keep console CLI support, but make this a regular foreground app.

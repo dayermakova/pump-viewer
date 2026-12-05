@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed checks for the public Pump Viewer 0.10.0 beta source tree."""
+"""Fail-closed checks for the public Pump Viewer 1.0.0 source tree."""
 from __future__ import annotations
 import fnmatch, json, re, subprocess, sys
 from pathlib import Path
@@ -23,20 +23,21 @@ spec = text("build/pump_viewer.spec")
 manifest = text("build/manifest.template.json")
 
 checks = [
-    ('__version__ = "0.10.0"' in init, "package __version__ must be 0.10.0"),
-    ('__release_channel__ = "beta"' in init, "release channel must be beta"),
-    ('version = "0.10.0"' in pyproject, "pyproject version must be 0.10.0"),
-    ("__display_version__" in cli and "0.10.0" not in cli, "CLI must use the central display version"),
+    ('__version__ = "1.0.0"' in init, "package __version__ must be 1.0.0"),
+    ('__release_channel__ = "stable"' in init, "release channel must be stable"),
+    ('version = "1.0.0"' in pyproject, "pyproject version must be 1.0.0"),
+    ("__display_version__" in cli and "0.10.0" not in cli and "1.0.0" not in cli, "CLI must use the central display version"),
     ("__display_version__" in ui, "GUI title/About must use the central display version"),
     ('"CFBundleShortVersionString": product_version()' in spec, "Info.plist short version must use the central version"),
     ('"CFBundleVersion": product_version()' in spec, "Info.plist build version must use the central version"),
-    ('"release_channel": "beta"' in manifest, "build manifest template must state beta channel"),
+    ('"release_channel": "stable"' in manifest, "build manifest template must state stable channel"),
+    ('"PumpViewerReleaseChannel": product_channel()' in spec, "Info.plist channel must use the central release channel"),
 ]
 for ok, msg in checks:
     if not ok: fail(msg)
 
 required = ["LICENSE","README.md","README.ru.md","THIRD_PARTY_NOTICES",
-            "RELEASE_NOTES_0.10.0-beta.md","CHANGELOG.md","MF6_MVP_01.md","KNOWN_LIMITATIONS.md","docs/index.html",
+            "RELEASE_NOTES_v1.0.0.md","CHANGELOG.md","MF6_MVP_01.md","KNOWN_LIMITATIONS.md","docs/index.html",
             "build/lic02.py","build/lgpl_replacement_test.sh"]
 for p in required:
     if not (ROOT/p).is_file(): fail(f"required public file missing: {p}")
@@ -89,12 +90,6 @@ for p in tracked:
         continue
     if private_path.search(data):
         fail(f"private local path remains in tracked file: {p}")
-
-# Active release surfaces must not still claim product version 1.0.0.
-for p in ["src/pump_viewer/__init__.py","pyproject.toml","build/pump_viewer.spec",
-          "build/manifest.template.json","README.md","README.ru.md"]:
-    if "1.0.0" in text(p):
-        fail(f"stale product version 1.0.0 remains in {p}")
 
 if errors:
     print("FAIL — public release verification")

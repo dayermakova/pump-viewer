@@ -1,4 +1,4 @@
-# THIRD-PARTY NOTICES — Pump Viewer 0.10.0 beta
+# THIRD-PARTY NOTICES — Pump Viewer 1.0.0
 
 Copyright 2026 Daria Ermakova. Pump Viewer application source is MIT licensed. Third-party components retain their own licenses. Binary redistribution remains on HOLD (LIC-02 REVIEW_PENDING). The following observations concern the REL-1.0-A macOS arm64 candidate, not an approved distribution or a legal clearance certificate.
 
@@ -8,8 +8,8 @@ The collected application inventory contains 1,594 files and symbolic links, inc
 
 The 13 observed Qt frameworks are QtCore, QtDBus, QtGui, QtNetwork, QtOpenGL, QtOpenGLWidgets, QtQml, QtQmlMeta, QtQmlModels, QtQmlWorkerScript, QtQuick, QtSvg and QtWidgets. No QtPdf, QtWebEngine, PDFium, GNU Readline or FFmpeg was identified in the checked paths/load commands. Shared PySide6 namespace files can appear in multiple installed RECORDs; that alone does not establish that the corresponding modules are shipped. No assertion is made about statically embedded components solely on the basis of names.
 
-## Outstanding distribution evidence
+## Distribution evidence and limits
 
-Exact Qt/PySide module and embedded third-party notices, VTK/Viskores vendor notices, Pillow codec and font dependencies, Miniforge CPython and native dependencies, and wheel/source provenance remain to be reconciled. The current evidence includes 368 native VTK-family files and 24 native Pillow-family files. The original component-specific license texts, copyright notices, source access and LGPL modification/replacement rights must be preserved. The MIT product license does not restrict those rights. The historical source-only release at https://github.com/dayermakova/pump-viewer/releases/tag/third-party-sources-v1.0.0 must be verified by anonymous download and checksum, then reconciled with this candidate. A matching version does not prove corresponding source. FFmpeg is external and not distributed.
+The REL-1.0-A reconciliation identifies all 585 native objects and 811 previously unmatched TOC entries. Final embedded-notice coverage and replacement evidence must be reviewed against the actual 1.0.0 candidate. The current evidence includes 368 native VTK-family files and 24 native Pillow-family files. The original component-specific license texts, copyright notices, source access and LGPL modification/replacement rights must be preserved. The MIT product license does not restrict those rights. The historical source-only release at https://github.com/dayermakova/pump-viewer/releases/tag/third-party-sources-v1.0.0 must be verified by anonymous download and checksum, then reconciled with this candidate. A matching version does not prove corresponding source. FFmpeg is external and not distributed.
 
 The official LIC-02 gate is unchanged. Draft staging and the local packaging script do not authorize binary publication. See REL_1_0_A_LIC02.md for the current technical status and procedure.

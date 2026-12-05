@@ -18,7 +18,7 @@ def main():
     app=a.app.resolve(); out=a.output.resolve(); out.mkdir(parents=True,exist_ok=False)
     exe=app/'Contents/MacOS/PumpViewer'
     info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
-    if any(info.get(k)!=v for k,v in {'CFBundleShortVersionString':'0.10.0','CFBundleVersion':'0.10.0','PumpViewerReleaseChannel':'beta','CFBundleIdentifier':'me.dayermakova.pumpviewer','LSMinimumSystemVersion':'26.0'}.items()): raise RuntimeError('Incorrect bundle metadata')
+    if any(info.get(k)!=v for k,v in {'CFBundleShortVersionString':'1.0.0','CFBundleVersion':'1.0.0','PumpViewerReleaseChannel':'stable','CFBundleIdentifier':'me.dayermakova.pumpviewer','LSMinimumSystemVersion':'26.0'}.items()): raise RuntimeError('Incorrect bundle metadata')
     if info.get('LSBackgroundOnly',False) or info.get('LSUIElement',False): raise RuntimeError('Expected foreground app')
     env=os.environ.copy(); env.pop('QT_QPA_PLATFORM',None); env.pop('QT_PLUGIN_PATH',None); env.pop('QT_QPA_PLATFORM_PLUGIN_PATH',None)
     def run(label,*cmd):
@@ -29,7 +29,7 @@ def main():
     run('codesign-verify','codesign','--verify','--deep','--strict','--verbose=2',app)
     if 'Signature=adhoc' not in run('signature','codesign','-dv','--verbose=4',app): raise RuntimeError('Expected ad-hoc signature')
     if run('architecture','lipo','-archs',exe).strip()!='arm64': raise RuntimeError('Expected arm64')
-    if 'pump-viewer 0.10.0 beta' not in run('version',exe,'--version'): raise RuntimeError('Wrong CLI version')
+    if 'pump-viewer 1.0.0' not in run('version',exe,'--version'): raise RuntimeError('Wrong CLI version')
     run('imports',exe,'release-smoke','--require-frozen','--windows','--output',out/'windows'/'smoke.json',*(['--require-gis'] if a.require_gis else []))
     for command in ('compare','calibrate','zonebudget','disv','modpath','benchmark','contours','gis-export','report','run','diagnose'):
         run('help-'+command,exe,command,'--help')

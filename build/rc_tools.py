@@ -1,4 +1,4 @@
-"""Shared helpers for Pump Viewer 0.10.0 beta builds and platform smoke tests."""
+"""Shared helpers for Pump Viewer 1.0.0 builds and platform smoke tests."""
 from __future__ import annotations
 
 import hashlib
@@ -55,14 +55,14 @@ def release_channel() -> str:
 
 
 def display_version() -> str:
-    return f"{version()} {release_channel()}"
+    return version() if release_channel() == "stable" else f"{version()} {release_channel()}"
 
 
 def candidate() -> str:
-    """Release label from PV_CANDIDATE (beta, rc<N>, or dev)."""
+    """Release label from PV_CANDIDATE (stable, beta, rc<N>, or dev)."""
     value = os.environ.get("PV_CANDIDATE", release_channel()).strip().lower() or release_channel()
-    if not re.fullmatch(r"(beta|rc\d+|dev)", value):
-        raise SystemExit(f"Invalid candidate label {value!r}: use beta, rc<N> or dev")
+    if not re.fullmatch(r"(stable|beta|rc\d+|dev)", value):
+        raise SystemExit(f"Invalid candidate label {value!r}: use stable, beta, rc<N> or dev")
     return value
 
 
@@ -77,7 +77,9 @@ def platform_tag() -> str:
 
 def artifact_name() -> str:
     ext = ".dmg" if sys.platform == "darwin" else ".zip"
-    return f"PumpViewer-{version()}-{candidate()}-{platform_tag()}{ext}"
+    label = candidate()
+    suffix = "" if label == "stable" else f"-{label}"
+    return f"PumpViewer-{version()}{suffix}-{platform_tag()}{ext}"
 
 
 def sha256(path: Path) -> str:

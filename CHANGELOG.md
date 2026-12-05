@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — release preparation
+
+- Consolidates the 0.10.x visualization and engineering workflows.
+- Structured-grid drawdown reference selector: STRT, saved steady-period state when supported, exact saved time, first saved state, or external reference.
+- Revised loading-dialog lifecycle and public-source verifier.
+- macOS arm64 ad-hoc distribution preparation with candidate-specific LIC-02 checks. No binary distribution is authorized by this entry alone.
+- No new numerical algorithms or dependency upgrades in the version transition.
+
 ## 0.10.0-beta — source-only prerelease
 
 - **MVP-17 / 17.1:** one-action PMWIN opening, latest saved TOTIM, first-saved relative drawdown, deferred CBC indexing and background fixed scales, observation and flux-cell workflows, automatic analysis previews, report context and Finder-safe FFmpeg lookup. Fixed startup routing and adapted existing tests. Known cosmetic issue: empty Opening model dialog may remain.

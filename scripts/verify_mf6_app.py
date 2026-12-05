@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a local macOS 0.10.0 beta bundle using the solved MVP demo cases."""
+"""Verify a local macOS 1.0.0 bundle using the solved MVP demo cases."""
 import argparse
 import json
 import math
@@ -30,8 +30,8 @@ def main():
     with (app / 'Contents/Info.plist').open('rb') as stream:
         info = plistlib.load(stream)
     for key in ('CFBundleShortVersionString', 'CFBundleVersion'):
-        require(info.get(key) == '0.10.0', f'Incorrect {key}: {info.get(key)}')
-    require(info.get('PumpViewerReleaseChannel') == 'beta', 'Incorrect release channel')
+        require(info.get(key) == '1.0.0', f'Incorrect {key}: {info.get(key)}')
+    require(info.get('PumpViewerReleaseChannel') == 'stable', 'Incorrect release channel')
     require(info.get('CFBundleIdentifier') == 'me.dayermakova.pumpviewer', 'Incorrect bundle ID')
     require(info.get('LSMinimumSystemVersion') == '26.0', 'Incorrect minimum macOS')
     for key in ('LSBackgroundOnly', 'LSUIElement'):
@@ -60,7 +60,7 @@ def main():
         print(f'PASS {label}', flush=True)
         return proc.stdout
 
-    require(run('version', '--version').strip() == 'pump-viewer 0.10.0 beta', 'Incorrect frozen CLI version')
+    require(run('version', '--version').strip() == 'pump-viewer 1.0.0', 'Incorrect frozen CLI version')
     require('--modflow' in run('help', '--help'), 'MF6 CLI option missing')
     baseline = demo / 'transient/baseline.npz'
     for case, totim, row, expected in [('twri', 86400, 8, 4.45990333824), ('transient', 11, 5, 300.0)]:

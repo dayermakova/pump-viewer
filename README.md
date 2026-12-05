@@ -1,4 +1,4 @@
-# Pump Viewer 0.10.0 beta
+# Pump Viewer 1.0.0
 
 Open-source desktop post-processing and visualization for groundwater models, developed by Daria Ermakova.
 
@@ -8,7 +8,7 @@ Open-source desktop post-processing and visualization for groundwater models, de
 
 Pump Viewer reads calculated PMWIN, supported MODFLOW-2005/NWT and MODFLOW 6 results. It provides visual inspection, engineering analysis and reporting without requiring a new simulation. An optional runner can launch a separately installed, trusted solver in an independent working copy; no solver is bundled.
 
-**Source-only beta.** No prebuilt binary is distributed at this stage. Binary redistribution is pending separate LIC-02 licensing clearance. Validate numerical results independently before relying on them for engineering or regulatory decisions.
+**Release 1.0.0.** Source installation is supported. A prebuilt macOS installer is available only if the release assets include a LIC-02-cleared DMG. Validate numerical results independently before relying on them for engineering or regulatory decisions.
 
 ## Features
 
@@ -35,7 +35,7 @@ Reported acceptance on mm4 (PMWIN/MODFLOW): 5 × 208 × 209 cells = 217,360 cell
 | Time to populated map on Mac | ~23 s (previously ~290 s to ready data) |
 | Budget file | 1.1 GB, indexed on demand |
 
-Reported source regression results: Linux without optional GIS libraries **735 passed / 27 skipped / 0 failed**; macOS **711 passed / 51 skipped / 0 failed**. These are project acceptance observations, not independent validation or performance guarantees. The mm4 input/result dataset is not included in this documentation package.
+Reported source regression results: Linux without optional GIS libraries **735 passed / 27 skipped / 0 failed**; macOS **711 passed / 51 skipped / 0 failed**. These are historical 0.10.x project acceptance observations, not independent validation or performance guarantees. The mm4 input/result dataset is not included in this documentation package.
 
 ## Install from source (macOS and Linux)
 
@@ -44,7 +44,7 @@ Use Python 3.12+ (Python 3.13 was used in acceptance), Git, and a working graphi
 ```bash
 git clone https://github.com/dayermakova/pump-viewer.git
 cd pump-viewer
-git checkout v0.10.0-beta
+git checkout v1.0.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -71,7 +71,7 @@ codesign --verify --deep --strict dist/PumpViewer.app
 open dist/PumpViewer.app
 ```
 
-The local build is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may restrict launch. This is a local source build, not a redistributable installer.
+The local build is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may restrict launch. This is a local source build, not a redistributable installer. For a reviewed 1.0.0 macOS DMG, follow the [exact-candidate release runbook](RELEASE_1_0_0.md).
 
 ## Quick start
 
@@ -88,7 +88,7 @@ For structured models, **Analysis → Drawdown reference…** selects initial ST
 
 ## Known limitations
 
-- An empty “Opening model” progress dialog may remain after loading. This is a known cosmetic defect in the beta.
+- The loading-dialog lifecycle was revised for REL-1.0-A; native behaviour is subject to final acceptance.
 - MF6 supports documented DIS and convex DISV configurations, with limited coupled GWF/GWT support. DISU, ATS, arbitrary coupled models and MF6 PRT are unsupported. See the format matrix.
 - PMWIN binary `.POR` and some observation/deformation variants are unsupported; MT3DMS and deformation are experimental. Calculated series are not measured heads. Zone Budget needs a user-defined zone array.
 - Relative drawdown, above-top head flags and diagnostic thresholds require hydrogeological interpretation. Frozen-field particle tracking is not transient tracking; separate MODPATH import provides sampled capture cells and isochrones, not continuous capture boundaries.
@@ -101,8 +101,8 @@ For structured models, **Analysis → Drawdown reference…** selects initial ST
 - [User guide](USER_GUIDE.md) · [CLI reference](CLI_REFERENCE.md) · [Supported formats](SUPPORTED_FORMATS.md)
 - [Scientific assumptions](SCIENTIFIC_ASSUMPTIONS.md) · [Known limitations](KNOWN_LIMITATIONS.md)
 - [Final desktop workflow](MVP_17_FINAL.md) · [Acceptance and build](MF6_MVP_16.md)
-- [Changelog](CHANGELOG.md) · [Release notes](RELEASE_NOTES_v0.10.0-beta.md)
+- [Changelog](CHANGELOG.md) · [Release notes](RELEASE_NOTES_v1.0.0.md)
 
 ## License and author
 
-Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md) and `THIRD_PARTY_NOTICES/`. No external solver or encoder is distributed with this release.
+Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md) and `THIRD_PARTY_NOTICES`. No external solver or encoder is distributed with this release.

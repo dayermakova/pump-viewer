@@ -1,4 +1,4 @@
-# Known limitations — Pump Viewer 0.10.0 beta
+# Known limitations — Pump Viewer 1.0.0
 
 ## Platform and distribution
 - macOS 26+ Apple Silicon (arm64) only.
@@ -22,7 +22,7 @@
 - 11 Linux UI tests require a GLX display and fail in headless/no-GLX environments. This does not indicate a supported Linux desktop release.
 
 ## Engineering use
-This beta is for evaluation and feedback. Independently verify all numerical and
+This research software requires independent validation. Independently verify all numerical and
 visual results before using them in engineering, regulatory or production work.
 
 ### MF6 GWT (MVP-04, candidate)

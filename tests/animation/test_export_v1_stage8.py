@@ -253,7 +253,7 @@ def test_16_png_sequence_and_23_manifest(tmp_path):
     for key in ('application', 'model', 'quantity', 'units', 'time', 'frames', 'color_scale', 'geometry',
                 'camera', 'particles', 'video', 'encoder', 'result', 'render'):
         assert key in man, key
-    assert man['application']['version'] == '0.10.0' and 'commit' in man['application']
+    assert man['application']['version'] == '1.0.0' and 'commit' in man['application']
     assert man['video'] == dict(width=1280, height=720, fps=15, duration=1.0, frame_count=15, format='png',
                                 preset='custom')
     assert man['result'] == 'completed' and man['color_scale']['strategy']

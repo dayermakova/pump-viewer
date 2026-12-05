@@ -127,6 +127,8 @@ def main() -> int:
     for need in ("src/pump_viewer/cli.py", "build/frozen_entry.py", "pyproject.toml"):
         if not (ROOT / need).is_file():
             raise SystemExit(f"Missing {need}")
+    if sys.platform == "darwin" and rc_tools.release_channel() == "stable":
+        raise SystemExit("Stable macOS distribution requires scripts/release_100.py (candidate-specific LIC-02 audit and frozen review).")
     licensing_dir = None
     if sys.platform == "darwin":
         value = os.environ.get("PV_LIC02_DIR")

@@ -43,6 +43,6 @@ shasum -a 256 "$TARGET" > "$OUT/after.sha256"
 EXE="$COPY/Contents/MacOS/PumpViewer"
 DYLD_PRINT_LIBRARIES=1 "$EXE" --version > "$OUT/version.txt" 2> "$OUT/dyld-version.txt"
 DYLD_PRINT_LIBRARIES=1 "$EXE" --help > "$OUT/help.txt" 2> "$OUT/dyld-help.txt"
-grep -Fx 'pump-viewer 0.10.0 beta' "$OUT/version.txt"
+grep -Fx "pump-viewer ${PV_LGPL_EXPECT_VERSION:-0.10.0 beta}" "$OUT/version.txt"
 printf '\nCLI precheck passed. GUI/marker checks STILL REQUIRED.\nCopy: %s\n' "$COPY"
 printf 'Run with DYLD_PRINT_LIBRARIES=1 and the same synthetic-project CLI/GUI invocation as RC2; record marker and loaded path.\n'
