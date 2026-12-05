@@ -1,0 +1,3 @@
+# LIC-02 engineering evidence
+
+Exact original REL-1.0-A bundle inventory: 585 native objects, 811 previously unmatched TOC entries reconciled. The 7 wheel checks cover 444 native UUIDs and the public source asset checks are documented in LICENSES/source-access. Review original component notice references, embedded licence coverage and source limitations. Local packaging does not imply distribution approval. Source-modified QtCore replacement and GUI evidence must be verified, and the exact distributed candidate must pass final audit. Owner approval is separate. No historical approval for 0.9.0 is automatically carried forward as a 1.0 release approval.

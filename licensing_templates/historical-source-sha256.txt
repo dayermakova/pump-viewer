@@ -1,0 +1,6 @@
+98ff4f44bac6ec3e1e62ee2a4316ae0e3d15badb015d753cc0268a20db52f165  qt-everywhere-src-6.12.0.tar.xz
+099c1a597cf33c1b000e11cf68a0b82d216fb802bf81726efc720394f10c7751  pyside-setup-everywhere-src-6.12.0.tar.xz
+fecef55df5caec6298ce190024060a90ce3bb515033c0f18968b9ab5c12bf796  VTK-9.7.2.tar.gz
+af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e  certifi-2026.11.20.tar.gz
+f07fea0ffb8a948b47a4a393a67faa50b92be402162c649f9ae2fef88ada53cb  third-party-build-materials.zip
+2be452a7251b4d178f1c4df9fbb0b0c85b60cc7c14c19775dada68db1b214df8  THIRD_PARTY_SOURCE_MANIFEST.json

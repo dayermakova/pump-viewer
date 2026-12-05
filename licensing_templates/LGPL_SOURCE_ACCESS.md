@@ -1,0 +1,5 @@
+# Corresponding source access — local draft
+
+The existing source-only release is https://github.com/dayermakova/pump-viewer/releases/tag/third-party-sources-v1.0.0 . It is not a release of this app. The earlier Qt 6.12.0, PySide 6.12.0, VTK 9.7.2 and certifi 2026.11.20 archives and build materials must be downloaded anonymously and checked against the historical expected SHA-256 values. Matching version strings alone do not prove correspondence. Review actual wheel RECORD, binary UUIDs, downstream patches/build recipes and embedded components. Publish missing corresponding source/build materials before binary distribution. Retain accessible sources as required by the applicable licenses. No written offer or verified download is asserted by this draft.
+
+The application source must also be made available at the exact released revision (the reported candidate revision is not yet public). Build scripts, dependency versions and instructions should accompany it. See https://www.gnu.org/licenses/lgpl-3.0.html and https://www.qt.io/development/open-source-lgpl-obligations .

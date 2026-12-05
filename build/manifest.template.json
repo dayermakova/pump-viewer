@@ -1,0 +1,22 @@
+{
+  "product": "Pump Viewer",
+  "version": "0.10.0",
+  "release_channel": "beta",
+  "display_version": "0.10.0 beta",
+  "python": "3.13.5",
+  "pyinstaller": "6.16.0",
+  "target": "filled by build/build.py",
+  "architecture": "filled by build/build.py",
+  "git_commit": "filled by build/build.py or unknown for local snapshot",
+  "packages": "exact installed versions",
+  "artifacts": [
+    {
+      "path": "relative/path",
+      "size_bytes": 0,
+      "sha256": "sha256"
+    }
+  ],
+  "FFmpeg bundled": false,
+  "signing": "not-performed",
+  "notarization": "not-performed"
+}
