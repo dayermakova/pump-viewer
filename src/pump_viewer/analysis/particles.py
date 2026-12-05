@@ -14,7 +14,6 @@ from pathlib import Path
 import numpy as np
 from .masks import HeadValidity
 from .section_features import load_features
-from pump_viewer.io.budget import FACE_TERMS, BudgetProject
 
 Cell = tuple[int, int, int]
 
@@ -232,6 +231,8 @@ def _path_porosity_sources(path, origin):
 def calculate_particles(dataset, project, index, *, layers=None, direction='backward', seed_rule='drains',
                         click=None, porosity=None, heads=None, scenario='pumping', seeds=None,
                         porosity_origin=None, porosity_label=None):
+    # Import after budget.reader has finished importing analysis.work.
+    from pump_viewer.io.budget import FACE_TERMS
     if project is None or project.cbc is None:
         raise ValueError('No CBC flow data: '+ '; '.join(project.errors if project else []))
     if getattr(project.cbc, 'domain_only', False):
@@ -292,6 +293,7 @@ def calculate_particles(dataset, project, index, *, layers=None, direction='back
 
 def load_natural(pump, path):
     """Explicit independent natural project with its own heads and CBC."""
+    from pump_viewer.io.budget import BudgetProject
     from pump_viewer.io.pmwin import PmwinAdapter
     from pump_viewer.io.modflow import load_modflow_project
     path=Path(path)

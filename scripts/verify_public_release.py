@@ -23,6 +23,7 @@ spec = text("build/pump_viewer.spec")
 manifest = text("build/manifest.template.json")
 
 checks = [
+    (text("VERSION").strip() == "1.0.0", "VERSION must be 1.0.0"),
     ('__version__ = "1.0.0"' in init, "package __version__ must be 1.0.0"),
     ('__release_channel__ = "stable"' in init, "release channel must be stable"),
     ('version = "1.0.0"' in pyproject, "pyproject version must be 1.0.0"),

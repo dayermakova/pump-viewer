@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 import struct
+import subprocess
+import sys
 import numpy as np
 import pytest
 from pump_viewer.io.budget import (BudgetFormatError,BudgetProject,CellByCellBudgetSource,ListingBudgetReader,ZoneBudgetService,read_zones,period_times,FACE_TERMS)
@@ -90,7 +92,14 @@ def test_nam_unit_50_and_cli(fixture,tmp_path):
     (fixture/'model.nam').write_text('LIST 6 output.dat\nDATA(BINARY) 50 arbitrary.bin\n')
     # Listing-only and CBC exports must not require saved heads or Qt.
     (fixture/'last_heads.bin').unlink()
-    out=tmp_path/'test.csv'; assert main(['--pmwin',str(fixture),'--totim','12','--budget-layer','1','--export-budget-csv',str(out)])==0
+    # Run a fresh interpreter, not only main() after test collection has
+    # imported analysis/budget modules. The CLI must be import-order safe.
+    out=tmp_path/'test.csv'
+    env=dict(os.environ, PYTHONPATH=str(ROOT/'src'))
+    result=subprocess.run([sys.executable,'-B','-m','pump_viewer','--pmwin',str(fixture),
+                           '--totim','12','--budget-layer','1','--export-budget-csv',str(out)],
+                          env=env,capture_output=True,text=True,timeout=60)
+    assert result.returncode==0, result.stdout+'\n'+result.stderr
     meta=json.loads(Path(str(out)+'.json').read_text()); assert meta['totals']['inflow']==10 and meta['totals']['outflow']==10 and meta['layer']==1 and meta['cbc'].endswith('arbitrary.bin')
     assert main(['--pmwin',str(fixture),'--totim','9','--export-budget-csv',str(out)])==2
 

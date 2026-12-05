@@ -33,6 +33,13 @@ RES = Path('Contents/Resources')
 TECH = ('notice_mapping_reviewed', 'native_and_embedded_components_reviewed',
         'lgpl_rights_preserved', 'modified_library_test_ready')
 APP_VERSION = '1.0.0'
+# Exactly these first-party modules may differ from the audited 0.10.x app.
+# Both their old and new frozen bodies must match reviewed checkout source.
+APPLICATION_CHANGES = {
+    'pump_viewer': 'src/pump_viewer/__init__.py',
+    'pump_viewer.analysis.particles': 'src/pump_viewer/analysis/particles.py',
+}
+REVIEWED_BASE = 'e209cf4'
 OWNER_TEXT = 'I, Daria Ermakova, approve the MIT application licence and distribution of this exact Pump Viewer 1.0.0 macOS arm64 candidate, with third-party terms, corresponding source access and LGPL modification rights preserved.'
 
 
@@ -125,6 +132,20 @@ def normalized_code(code):
     return code
 
 
+def source_code(source):
+    # The release tool itself imports future.annotations. Do not accidentally
+    # apply that compiler flag to source modules which never requested it.
+    return compile(source, '<frozen>', 'exec', dont_inherit=True, optimize=0)
+
+
+def require_source_code(actual, source, label):
+    # PYZReader.extract() in PyInstaller 6.16 already returns a code object.
+    require(isinstance(actual, types.CodeType), 'Expected frozen code object: '+label)
+    expected = source_code(source)
+    require(normalized_code(actual) == normalized_code(expected),
+            'Frozen application module differs from reviewed source: '+label)
+
+
 def compare_archives(old, new):
     # Inspect the frozen Python archive, not just versions from the build venv.
     from PyInstaller.archive.readers import CArchiveReader
@@ -145,15 +166,21 @@ def compare_archives(old, new):
     x,y=x.open_embedded_archive(pz[0]),y.open_embedded_archive(pz[0])
     require(set(x.toc)==set(y.toc),'PYZ member set changed')
     checked=0
+    changed=set()
+    require(set(APPLICATION_CHANGES)<=set(y.toc), 'Missing reviewed application module')
     for name in sorted(x.toc):
         require(x.toc[name][0]==y.toc[name][0],'PYZ entry type changed: '+name)
-        if name=='pump_viewer':
-            expected=compile((ROOT/'src/pump_viewer/__init__.py').read_text(encoding='utf-8'),'<frozen>','exec',optimize=0)
-            require(normalized_code(y.extract(name))==normalized_code(expected),'Version module differs from reviewed source')
+        if name in APPLICATION_CHANGES:
+            path=APPLICATION_CHANGES[name]
+            # e209cf4 is the pre-1.0 local snapshot supplied by the operator.
+            # Do not silently substitute the installed editable package.
+            require_source_code(x.extract(name), git('show', REVIEWED_BASE+':'+path), 'old '+name)
+            require_source_code(y.extract(name), (ROOT/path).read_bytes(), 'new '+name)
+            changed.add(name)
             continue
         require(normalized_code(x.extract(name))==normalized_code(y.extract(name)),'Frozen module changed: '+name)
         checked+=1
-    require('pump_viewer' in y.toc and checked>100,'Incomplete PYZ comparison')
+    require(changed==set(APPLICATION_CHANGES) and checked>100,'Incomplete PYZ comparison')
     return checked
 
 
@@ -221,7 +248,7 @@ def compare_bundle(old,new,e):
     modules=compare_archives(old,new)
     bootloader_uuid=compare_bootloader(old/EXE,new/EXE)
     return {'compared_payload_entries':len(aa),'bootloader_uuid':bootloader_uuid,'signature_only_native_paths':resign,
-            'unchanged_pyz_modules':modules,'changed_application_module':'pump_viewer (version only)',
+            'unchanged_pyz_modules':modules,'changed_application_modules':sorted(APPLICATION_CHANGES),
             'original_evidence_sha256':EXPECTED,'candidate_fingerprint_sha256':object_sha(b)}
 
 

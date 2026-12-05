@@ -13,7 +13,7 @@ import rc_tools  # noqa: E402
 def test_single_version_1_0_0():
     import tomllib
     from pump_viewer import __version__
-    assert rc_tools.version() == __version__ == "1.0.0"
+    assert rc_tools.version() == __version__ == (ROOT / "VERSION").read_text().strip() == "1.0.0"
     assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"] == "1.0.0"
     assert '"CFBundleShortVersionString": product_version()' in (ROOT / "build/pump_viewer.spec").read_text()
 
