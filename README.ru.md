@@ -2,6 +2,10 @@
 
 [Сайт проекта](https://dayermakova.github.io/pump-viewer/) · [Релиз 1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) · [Скачать DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) · [English README](README.md)
 
+[![Демонстрация Pump Viewer: sample MODFLOW model](docs/assets/demo/pump-viewer-1.0.0-demo-poster.jpg)](https://dayermakova.github.io/pump-viewer/#demo)
+
+[Смотреть демо (27,6 с, без звука)](https://dayermakova.github.io/pump-viewer/#demo) — sample MODFLOW model: развитие понижения и 3D-облёт.
+
 ![Карта напоров и 3D-модель mm4](docs/assets/screenshot-main.png)
 
 *Иллюстрация исторической приёмки 0.10.x на модели mm4.*

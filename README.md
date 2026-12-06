@@ -4,6 +4,10 @@ Open-source desktop post-processing and visualization for groundwater models, de
 
 [Project website](https://dayermakova.github.io/pump-viewer/) · [Release 1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) · [Download macOS DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) · [Report an issue](https://github.com/dayermakova/pump-viewer/issues) · [Русский README](README.ru.md)
 
+[![Pump Viewer demo: sample MODFLOW model](docs/assets/demo/pump-viewer-1.0.0-demo-poster.jpg)](https://dayermakova.github.io/pump-viewer/#demo)
+
+[Watch the demo (27.6 s, silent)](https://dayermakova.github.io/pump-viewer/#demo) — sample MODFLOW model: evolving drawdown and a 3D flyover.
+
 ![Pump Viewer: mm4 head map and 3D model](docs/assets/screenshot-main.png)
 
 Pump Viewer reads calculated PMWIN, supported MODFLOW-2005/NWT and MODFLOW 6 results. It provides visual inspection, engineering analysis and reporting without requiring a new simulation. An optional runner can launch a separately installed, trusted solver in an independent working copy; no solver is bundled.
