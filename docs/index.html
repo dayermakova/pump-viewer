@@ -13,11 +13,31 @@
 <main id="content">
 <section class="hero wrap" id="top">
 <div class="eyebrow"><span class="dot"></span> Release 1.0.0 <span class="sep">/</span> 05 Dec 2026 <span class="sep">/</span> MIT source</div>
-<h1>Groundwater models,<br>in view.</h1>
+<div class="hero-intro"><div class="hero-copy"><h1>Groundwater models,<br>in view.</h1>
 <p class="lead">An open-source desktop post-processor for hydrogeologists. Explore calculated heads, drawdown, flow budgets and model diagnostics in PMWIN and MODFLOW without rerunning the simulation.</p>
 <div class="actions"><a class="button primary" href="https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg">Download for macOS ↓</a><a class="button" href="https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0">Release notes ↗</a><a class="button text-button" href="#install">Install from source</a></div>
 <p class="availability">Apple Silicon · macOS 26+ · DMG 217.7 MB · ad-hoc signed, not notarized</p>
 <p class="fine"><a href="#download">Installation and SHA-256 verification</a> · Linux source installation available</p>
+</div>
+<figure class="demo-figure" id="demo" aria-labelledby="demo-title">
+<div class="figure-bar"><span id="demo-title">PUMP VIEWER / DEMO</span><span>27.6 s · Silent</span></div>
+<video id="demo-video" width="1920" height="1080" autoplay muted loop playsinline controls preload="metadata" poster="assets/demo/pump-viewer-1.0.0-demo-poster.jpg" aria-label="Drawdown animation and 3D flyover of a sample MODFLOW model">
+<source src="assets/demo/pump-viewer-1.0.0-demo.mp4" type="video/mp4">
+Your browser does not support embedded video. <a href="assets/demo/pump-viewer-1.0.0-demo.mp4">Open the MP4 demo</a>.
+</video>
+<figcaption>Sample MODFLOW model: evolving drawdown and a 3D flyover. <a href="assets/demo/pump-viewer-1.0.0-demo.mp4">Open video (MP4)</a>.</figcaption>
+</figure></div>
+<script>
+(() => {
+  const video = document.getElementById('demo-video');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const respectMotion = () => {
+    if (motion.matches) { video.autoplay = false; video.pause(); }
+  };
+  respectMotion();
+  motion.addEventListener('change', respectMotion);
+})();
+</script>
 <figure class="hero-figure"><div class="figure-bar"><span>MODEL VIEWER / PMWIN</span><span>mm4 · TOTIM 180</span></div><img src="assets/screenshot-main.png" alt="Pump Viewer displaying the mm4 groundwater model, with a head map and a three-dimensional layered model."><figcaption>Historical 0.10.x acceptance screenshot of the mm4 project at day 180. Map and 3D views use saved simulation results; the screenshot is retained as a workflow illustration.</figcaption></figure>
 </section>
 <section class="section wrap" id="features"><div class="section-head"><p class="eyebrow">01 / Capabilities</p><h2>From calculated results to engineering insight.</h2><p>Inspect a model, examine its behaviour over time and communicate the findings without leaving the desktop viewer.</p></div>

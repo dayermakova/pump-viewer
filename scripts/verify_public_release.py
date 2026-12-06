@@ -69,7 +69,9 @@ for p in tracked:
         fail(f"internal file remains tracked: {p}")
     if p.startswith("docs/") and not (
         p in {"docs/index.html", "docs/_config.yml", "docs/.nojekyll", "docs/style.css",
-              "docs/assets/contours.png", "docs/assets/report-page.png", "docs/assets/screenshot-main.png"}
+              "docs/assets/contours.png", "docs/assets/report-page.png", "docs/assets/screenshot-main.png",
+              "docs/assets/demo/pump-viewer-1.0.0-demo.mp4",
+              "docs/assets/demo/pump-viewer-1.0.0-demo-poster.jpg"}
         or p.startswith("docs/assets/screenshots/")
         or p.startswith("docs/assets/video/")
     ):
