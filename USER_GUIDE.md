@@ -1,13 +1,15 @@
-# Pump Viewer 0.10.0 beta — User Guide
+# Pump Viewer 1.0.0 — User Guide
 
 ## 1. Starting the viewer
 
 The viewer opens one model per window. Start it with the model on the command line (macOS: inside
-the app bundle `Pump Viewer.app/Contents/MacOS/PumpViewer`; Windows: `PumpViewer.exe`):
+the app bundle `PumpViewer.app/Contents/MacOS/PumpViewer`):
 
 ```bash
-pump-viewer --pmwin <project folder> --baseline <natural heads .npz or one-frame HEAD file>
-pump-viewer --modflow <model.nam or folder> --baseline <...>
+pump-viewer --pmwin /path/to/project
+pump-viewer --modflow /path/to/mfsim.nam
+# Explicit external head reference (same grid and units)
+pump-viewer --pmwin /path/to/project --baseline /path/to/reference.npz --mode drawdown
 ```
 
 Optional start state: `--mode head|drawdown`, `--layer N` (1-based), `--totim T` (exact saved time),

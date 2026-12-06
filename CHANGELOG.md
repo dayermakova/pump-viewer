@@ -1,11 +1,12 @@
 # Changelog
 
-## 1.0.0 — release preparation
+## 1.0.0 — 2026-12-05
 
 - Consolidates the 0.10.x visualization and engineering workflows.
 - Structured-grid drawdown reference selector: STRT, saved steady-period state when supported, exact saved time, first saved state, or external reference.
 - Revised loading-dialog lifecycle and public-source verifier.
-- macOS arm64 ad-hoc distribution preparation with candidate-specific LIC-02 checks. No binary distribution is authorized by this entry alone.
+- Published [macOS arm64 DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) for Apple Silicon / macOS 26+; ad-hoc signed, not notarized. The application source is pinned to [v1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) (`eaa6e41`). New distributions require candidate-specific LIC-02 review.
+- Fixed standalone budget export circular import.
 - No new numerical algorithms or dependency upgrades in the version transition.
 
 ## 0.10.0-beta — source-only prerelease
@@ -27,9 +28,9 @@
 - **MVP-04:** coupled GWF/GWT DIS import, concentration views and cell series.
 - **MVP-01–03:** read calculated single GWF/DIS simulations via `mfsim.nam`, lazy saved heads, IDOMAIN masks, map/3D/sections, whole-model CBC via FloPy, explicit drawdown baseline, metric TWRI/transient demos, numerical comparisons and FloPy ATS template resolution (unsupported ATS rejected). Central version metadata and acceptance documentation.
 
-### Acceptance history
+### Historical 0.10.x acceptance
 
-Reported final acceptance: Linux without GIS extras **735 passed / 27 skipped / 0 failed**, macOS **711 passed / 51 skipped / 0 failed**. Real mm4 PMWIN verification at TOTIM 180: layer 1 heads 149.21–160.60 m, DRN OUT 507.9385 m³/day, budget discrepancy −0.03%, 13 dry cells. Populated map observed at approximately 23 seconds on Mac, previously approximately 290 seconds to ready data; 1.1 GB CBC indexed on demand. These results are specific to the acceptance environment and model. All 13 GUI smoke windows and the local arm64 application build passed cycle 16.1 acceptance. No prebuilt binary distribution until LIC-02 clearance; local application builds are not notarized. See [release notes](RELEASE_NOTES_v0.10.0-beta.md).
+Reported final acceptance: Linux without GIS extras **735 passed / 27 skipped / 0 failed**, macOS **711 passed / 51 skipped / 0 failed**. Real mm4 PMWIN verification at TOTIM 180: layer 1 heads 149.21–160.60 m, DRN OUT 507.9385 m³/day, budget discrepancy −0.03%, 13 dry cells. Populated map observed at approximately 23 seconds on Mac, previously approximately 290 seconds to ready data; 1.1 GB CBC indexed on demand. These results are specific to the acceptance environment and model. All 13 GUI smoke windows and the local arm64 application build passed cycle 16.1 acceptance. At this historical stage prebuilt binary distribution was deferred pending LIC-02; local application builds were not notarized. See [release notes](RELEASE_NOTES_v0.10.0-beta.md).
 
 ## 0.9.0 beta
 

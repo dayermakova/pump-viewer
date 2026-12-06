@@ -2,20 +2,37 @@
 
 Open-source desktop post-processing and visualization for groundwater models, developed by Daria Ermakova.
 
-[Project website](https://dayermakova.github.io/pump-viewer/) · [Releases](https://github.com/dayermakova/pump-viewer/releases) · [Report an issue](https://github.com/dayermakova/pump-viewer/issues) · [Русский README](README.ru.md)
+[Project website](https://dayermakova.github.io/pump-viewer/) · [Release 1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) · [Download macOS DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) · [Report an issue](https://github.com/dayermakova/pump-viewer/issues) · [Русский README](README.ru.md)
 
 ![Pump Viewer: mm4 head map and 3D model](docs/assets/screenshot-main.png)
 
 Pump Viewer reads calculated PMWIN, supported MODFLOW-2005/NWT and MODFLOW 6 results. It provides visual inspection, engineering analysis and reporting without requiring a new simulation. An optional runner can launch a separately installed, trusted solver in an independent working copy; no solver is bundled.
 
-**Release 1.0.0.** Source installation is supported. A prebuilt macOS installer is available only if the release assets include a LIC-02-cleared DMG. Validate numerical results independently before relying on them for engineering or regulatory decisions.
+**Version 1.0.0 · released 5 December 2026.** [Download the macOS arm64 DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) (217.7 MB; macOS 26+ on Apple Silicon), or install from source on macOS/Linux. Validate numerical results independently before relying on them for engineering or regulatory decisions.
+
+The screenshot above is from the historical 0.10.x mm4 acceptance run; it illustrates the workflow, not a new screenshot of 1.0.0.
+
+## Download and install on macOS
+
+1. Download the [1.0.0 disk image](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) from the [published release](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0).
+2. Verify the DMG in the directory containing the download:
+
+   ```bash
+   printf '%s  %s\n' '996d177123aaaa85e0bc62fb2e67355db21dbff2294e1f6fba052588043ef3d0' 'PumpViewer-1.0.0-macos-arm64.dmg' | shasum -a 256 -c -
+   ```
+
+3. Open the DMG and copy Pump Viewer to Applications. Launch the application. It is ad-hoc signed, without Developer ID or Apple notarization. Gatekeeper may restrict launch; consult Apple's macOS security guidance and proceed only if you trust the source and verified the download.
+
+The [published checksum file](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/SHA256SUMS.txt) also lists a build manifest that is not attached to the release. The command above verifies the DMG alone. No Windows/Linux binary, external solver, FFmpeg or optional GIS packages are included in this macOS distribution. Source users can install GIS extras separately.
+
+The exact application source for the binary is [tag `v1.0.0`](https://github.com/dayermakova/pump-viewer/tree/v1.0.0) (`eaa6e41`).
 
 ## Features
 
 | Workflow | Capabilities |
 | --- | --- |
 | Visualization | 2D maps, interactive PyVista 3D layer views, vertical sections, point probes, saved-time slider and playback |
-| Heads and transport | Head, drawdown relative to the first saved state or an independent baseline, supported MF6 GWT concentrations, experimental MT3DMS |
+| Heads and transport | Head, explicit structured-grid drawdown reference selection (first saved, STRT, declared steady-period state, exact saved TOTIM or external heads), supported MF6 GWT concentrations, experimental MT3DMS |
 | Model inspection | CBC/listing water budgets, saved-rate Zone Budget, well/drain flux-cell markers, dry/no-flow flags, horizontal gradients and solver diagnostics |
 | Calibration and comparison | Calculated observation series, independent measured-head CSV import, residuals, ME/MAE/RMSE/NRMSE, scatter and residual maps, matching-grid scenario differences |
 | Mapping and reporting | Labelled contours, native GeoJSON, optional Shapefile/GeoTIFF and reprojection, PDF reports, PNG exports |
@@ -71,7 +88,7 @@ codesign --verify --deep --strict dist/PumpViewer.app
 open dist/PumpViewer.app
 ```
 
-The local build is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may restrict launch. This is a local source build, not a redistributable installer. For a reviewed 1.0.0 macOS DMG, follow the [exact-candidate release runbook](RELEASE_1_0_0.md).
+The local build is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may restrict launch. This is a local source build, not a redistributable installer. For the published DMG use the [1.0.0 release](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0). New redistributable builds require the separate [exact-candidate release procedure](RELEASE_1_0_0.md).
 
 ## Quick start
 
@@ -105,4 +122,8 @@ For structured models, **Analysis → Drawdown reference…** selects initial ST
 
 ## License and author
 
-Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md) and `THIRD_PARTY_NOTICES`. No external solver or encoder is distributed with this release.
+Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md) and `THIRD_PARTY_NOTICES`. No external solver or encoder is distributed with this release. See the [third-party source archives](https://github.com/dayermakova/pump-viewer/releases/tag/third-party-sources-v1.0.0) and license/source-access documents supplied with the published binary.
+
+## Contributing
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and the [1.1 roadmap](roadmap-1.1.md). Use [Issues](https://github.com/dayermakova/pump-viewer/issues) for reproducible defects and feature requests, and [Discussions](https://github.com/dayermakova/pump-viewer/discussions) for questions and proposals.
