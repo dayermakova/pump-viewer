@@ -6,9 +6,7 @@ from pump_viewer.analysis.section_quality import scan_section_scale, scan_sectio
 from pump_viewer.analysis.section_features import read_barriers, read_drains, load_features
 
 
-def test_mm4_policy_synthetic_not_real_mm4(make_dataset):
-    # Deliberately exercise the verified-mm4 policy branch on synthetic data.
-    # Real mm4 values are separately tested by the optional integration test.
+def test_explicit_layer_policy(make_dataset):
     shape=(5,2,4)
     base_h=np.full(shape,200.)
     h=np.stack([base_h.copy(),base_h.copy()])
@@ -23,7 +21,7 @@ def test_mm4_policy_synthetic_not_real_mm4(make_dataset):
     ib=np.ones(shape,int); ib[4]=-1
     ib[0,1,1]=0
     pump=make_dataset(h,ibound=ib); base=make_dataset(base_h[None],ibound=ib)
-    pump.metadata.source_format='pmwin-mm4'; base.metadata.source_format='pmwin-mm4'
+    pump.metadata.geometry_provenance.update(section_target_layers='0,2', section_checked_layers='0,3'); base.metadata.geometry_provenance.update(section_target_layers='0,2', section_checked_layers='0,3')
     mapping=BaselineMapping(steady_baseline_index=0)
     p=SectionService().calculate(pump,SectionLine.row(0),1,base,mapping)
     assert p.suspect[3].tolist()==[True,True,False,False]
@@ -102,15 +100,15 @@ def test_hfb6_and_modern_drn(tmp_path):
     assert [len(d) for d in read_drains(path,(2,2,3),2,modern=True)]==[1,0]
 
 
-def test_head_scale_is_robust_and_uses_mm4_aquifers(make_dataset):
+def test_head_scale_uses_configured_layers(make_dataset):
     h=np.full((2,5,20,20),195.,dtype=float)
     h[:,2]=175.
-    h[:,1]=0.408762       # unrelated aquitard outlier must not enter the scale
-    h[:,4]=160.6          # lower horizon is also outside the L1+L3 scale
+    h[:,1]=0.25       # unrelated aquitard outlier must not enter the scale
+    h[:,4]=158.          # lower horizon is also outside the L1+L3 scale
     h[0,0,0,0]=130.       # one valid but isolated L1 extreme is clipped by P5
     botm=np.stack([np.full((20,20),100.-10*k) for k in range(5)])
     pump=make_dataset(h,top=np.full((20,20),200.),botm=botm)
-    pump.metadata.source_format='pmwin-mm4'
+    pump.metadata.source_format='pmwin'; pump.metadata.geometry_provenance['section_target_layers']='0,2'
     result=scan_section_head_scale(pump,percentile=90.)
     assert result.layers==(0,2)
     assert result.robust==pytest.approx((175.,195.))
@@ -120,7 +118,7 @@ def test_head_scale_is_robust_and_uses_mm4_aquifers(make_dataset):
 def test_pmwin_feature_loader_finds_known_hfb_without_nam(make_dataset,tmp_path):
     h=np.full((1,2,2,3),190.)
     pump=make_dataset(h)
-    pump.metadata.source_format='pmwin-mm4'
+    pump.metadata.source_format='pmwin'; pump.metadata.geometry_provenance['section_target_layers']='0,2'
     pump.metadata.source_files=(str(tmp_path/'discret.dat'),)
     (tmp_path/'hfb1.dat').write_text('1  NHFB total barriers\n1  NBRLAY\n1 1 1 2 0.0\n0\n')
     features=load_features(pump)

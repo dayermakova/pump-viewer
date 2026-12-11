@@ -110,7 +110,7 @@ class DrawdownService:
                 violations.append(f"transform.{name} differs")
         for name in ("length_unit", "time_unit"):
             a, b = getattr(pumping.metadata, name), getattr(baseline.metadata, name)
-            if a is None or b is None or str(a).lower() == 'unknown' or str(b).lower() == 'unknown':
+            if a is None or b is None or str(a).lower().startswith('unknown') or str(b).lower().startswith('unknown'):
                 violations.append(f"{name} unknown: cannot certify metre/time compatibility")
             elif a != b:
                 violations.append(f"{name} differs: {a} vs {b}")
@@ -161,6 +161,9 @@ class DrawdownService:
                         else:
                             warnings.append("first frames contain no jointly valid heads; check mapped frames")
             except Exception as exc:
+                from .work import Cancelled
+                if isinstance(exc, Cancelled):
+                    raise
                 warnings.append(f"first-frame validity unavailable: {exc}")
         return ValidationReport(not violations, tuple(violations), tuple(warnings))
 
@@ -174,15 +177,25 @@ class DrawdownService:
         baseline_index = time_mapping.baseline_index(time_index, pumping, baseline)
         pump = pumping.get_heads(time_index)
         base = baseline.get_heads(baseline_index)
-        if np.shape(pump) != pumping.grid.shape or np.shape(base) != baseline.grid.shape:
-            raise ValueError("incomplete/incorrect head frame dimensions")
-        pump_mask = HeadValidity.classify(pump, pumping.boundaries.ibound,
-                            hdry=pumping.metadata.hdry, hnoflo=pumping.metadata.hnoflo).valid
-        base_mask = HeadValidity.classify(base, baseline.boundaries.ibound,
-                            hdry=baseline.metadata.hdry, hnoflo=baseline.metadata.hnoflo).valid
-        values = np.asarray(np.ma.getdata(base), dtype=np.float64) - np.asarray(
-            np.ma.getdata(pump), dtype=np.float64)
-        return np.ma.array(values, mask=~(pump_mask & base_mask), copy=False)
+        return drawdown_from_frames(pumping, baseline, pump, base)
+
+
+def drawdown_from_frames(pumping: ModelDataset, baseline: ModelDataset,
+                         pump, base) -> np.ma.MaskedArray:
+    """Shared calculation for a previously validated model/reference pair.
+
+    Exporters may validate once and reuse a fixed, immutable reference frame.
+    DrawdownService.calculate retains its existing pairing checks.
+    """
+    if np.shape(pump) != pumping.grid.shape or np.shape(base) != baseline.grid.shape:
+        raise ValueError("incomplete/incorrect head frame dimensions")
+    pump_mask = HeadValidity.classify(pump, pumping.boundaries.ibound,
+                        hdry=pumping.metadata.hdry, hnoflo=pumping.metadata.hnoflo).valid
+    base_mask = HeadValidity.classify(base, baseline.boundaries.ibound,
+                        hdry=baseline.metadata.hdry, hnoflo=baseline.metadata.hnoflo).valid
+    values = np.asarray(np.ma.getdata(base), dtype=np.float64) - np.asarray(
+        np.ma.getdata(pump), dtype=np.float64)
+    return np.ma.array(values, mask=~(pump_mask & base_mask), copy=False)
 
 
 def validate_pair(pumping: ModelDataset, baseline: ModelDataset) -> ValidationReport:

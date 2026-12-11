@@ -15,11 +15,11 @@ On case-insensitive macOS the collector's `otool-L` and `otool-l` file names col
 Run in the existing Mac environment (no sudo or brew). The supplied ZIP must be in Downloads. The evidence ZIP must remain unchanged.
 
 ```bash
-cd "$HOME/PumpViewer-build/rel10a/source"
+cd "${PV_SOURCE:?Set PV_SOURCE}"
 unzip -o "$HOME/Downloads/PumpViewer_REL-1.0-A_LIC02.zip" -d .
-PY="$HOME/PumpViewer-build/pv010/source/.venv/bin/python"
+PY="${PYTHON:-python}"
 E="$HOME/Downloads/LIC02-rel10a-evidence.zip"
-APP="$HOME/PumpViewer-build/rel10a/dist/PumpViewer.app"
+APP="${PV_APP:?Set PV_APP}"
 D="$HOME/Downloads/lic02-rel10a-draft"
 "$PY" -B scripts/lic02_rel10a.py prepare --evidence "$E" --out "$D"
 cat "$D/inventory-summary.json"
@@ -31,15 +31,6 @@ The new stage is outside the public source tree. It contains the actual notice c
 
 Because the application code is unchanged, retain the exact inspected Mach-O payload rather than recompiling it. The script compares the original and copied application against every archived file hash, size, mode and link target, adds the draft stage before signing, signs only the outer copy, verifies it, creates UDZO DMG, verifies the DMG and mounted app, checks all bundled document hashes and writes external manifests after signing. The original app is checked again. It does not replace an installed app. Internal manifest records the previous source commit as reported and the original evidence digest; external manifest records actual artifact hash and signature checks. This is **LOCAL ONLY**, not the official build route. A different .app is rejected.
 
-```bash
-P="$HOME/Downloads/lic02-rel10a-local-package"
-"$PY" -B scripts/lic02_rel10a.py package --evidence "$E" \
-  --app "$APP" --stage "$D/stage" --out "$P"
-(cd "$P" && /usr/bin/shasum -a 256 -c SHA256SUMS.txt)
-/usr/bin/codesign --verify --deep --strict "$P/image-root/PumpViewer.app"
-open -n "$P/image-root/PumpViewer.app" --args --pmwin "$HOME/PumpViewer-build/mm4-final-check"
-```
-
 If a clean source rebuild is necessary, the existing local command is `PYTHON="$PY" /bin/bash scripts/build_rel10a_local_mac.sh`. It generates a new candidate and new work directory; the existing evidence cannot approve that build. Recollect evidence and reconcile the new binary rather than changing the expected hash. Do not publish either local candidate.
 
 ## 3. Collect the missing technical evidence
@@ -48,7 +39,7 @@ Offline: this script reads the same app, build-environment files referenced by t
 
 ```bash
 "$PY" -B scripts/lic02_extra_evidence.py --evidence "$E" \
-  --source "$HOME/PumpViewer-build/rel10a/source" --app "$APP" \
+  --source "${PV_SOURCE:?Set PV_SOURCE}" --app "$APP" \
   --output "$HOME/Downloads/LIC02-rel10a-extra.zip"
 ```
 
@@ -96,3 +87,4 @@ For the replacement step, preserve old source-modified QtCore and build provenan
 ```
 
 `MODIFIED_QTCORE` must be a real compatible source-modified binary, not a renamed identical original or a signature-only change. The script only reports CLI precheck. Record actual GUI launch, loaded library path/marker, representative functions and normal shutdown; send output logs, patch and build instructions. If absent, the modified library must be prepared from the matching source before this gate can close.
+

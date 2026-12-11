@@ -1,6 +1,6 @@
 """Physical 500 m scale and north orientation independent of VTK/VE.
 
-All length measurements are in the model's adopted length units (metres for mm4).
+All length measurements are in the model's adopted length units (metres for external-project).
 The reference origin is outside the west edge of the model.  An X/Y rotation
 is applied by the shared GridTransform; render coordinates never change data.
 """
@@ -12,7 +12,7 @@ def reference_geometry(dataset, *, target_length=500.0, outside_fraction=0.06):
     """Return (start_xyz, end_xyz, north_tip_xyz, length) in world coordinates.
 
     A short synthetic grid uses a shorter reference to avoid overwhelming the
-    scene, but for mm4 (width 2090 m) the line is exactly 500 m.
+    scene, but for a large synthetic grid the line follows the selected nice length.
     """
     width = float(np.sum(dataset.grid.delr))
     height = float(np.sum(dataset.grid.delc))

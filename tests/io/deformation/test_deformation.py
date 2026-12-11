@@ -10,7 +10,6 @@ from pump_viewer.io.deformation import (discover_deformation, DeformationSource,
 from tests.io.deformation.deformation_writer import write_records, fixture_records
 
 SHAPE = (3, 7, 9)       # nlay, nrow != ncol
-MM4 = os.environ.get('PMWIN_MM4_DIR')
 
 
 def flow_dataset(d, nsteps=6):
@@ -165,8 +164,3 @@ def test_interbed_system_not_mapped(tmp_path):
     assert 'not mapped' in inv.entries[0].status
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_mm4_has_no_deformation_results():
-    inv = discover_deformation(MM4, (5, 208, 209))
-    assert inv.compaction is None and inv.subsidence is None
-    assert all(e.status.startswith('points only') for e in inv.entries)

@@ -33,11 +33,7 @@ PY
 else
   echo 'SKIP actual MF6 diagnostics: mf6 unavailable'
 fi
-if [[ $# -gt 0 ]]; then
-  python -m pump_viewer diagnose --pmwin "$1" --totim 180 --output "$WORK/mm4.json" --map "$WORK/mm4.png"
-  python -m pump_viewer report --pmwin "$1" --totim 180 --section-row 104 --output "$WORK/mm4-report.pdf" > "$WORK/mm4-report.log"
-  checks+=(--mm4)
-fi
+
 python scripts/check_mvp15_diagnostics.py "$WORK" ${checks[@]+"${checks[@]}"} | tee "$WORK/diagnostics-check.txt"
 python -m pytest -q -rs tests/io/diagnostics tests/ui/test_mvp15_gui.py | tee "$WORK/targeted.txt"
 if [[ ${PV_MVP15_SKIP_FULL:-0} != 1 ]]; then python -m pytest -q -rs | tee "$WORK/pytest-full.txt"; fi

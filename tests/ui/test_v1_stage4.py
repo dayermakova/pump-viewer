@@ -7,7 +7,6 @@ from pump_viewer.io.mt3dms import RESULTS_NOT_FOUND
 from tests.io.mt3dms.ucn_writer import write_ucn
 from tests.io.mt3dms.test_mt3dms import frames, RECS, SHAPE, flow_dataset, write_btn, icbund
 
-MM4 = os.environ.get('PMWIN_MM4_DIR')
 
 
 def _flow(qtbot, d):
@@ -121,41 +120,8 @@ def test_cell_series_in_concentration_window(qtbot, tmp_path):
     cw.close(); win.close()
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_mm4_cli_reports_missing_transport(tmp_path, capsys):
-    from pump_viewer.cli import main
-    assert main(['--pmwin', MM4, '--list-transport-components']) == 0
-    out = capsys.readouterr().out
-    assert RESULTS_NOT_FOUND in out and 'mt3d.flo' in out and 'mm4.mt3dms' in out
-    csv = tmp_path / 'c.csv'
-    assert main(['--pmwin', MM4, '--data', 'concentration', '--cell', '1', '92', '109',
-                 '--export-timeseries', str(csv)]) == 3
-    assert not csv.exists()
-    assert RESULTS_NOT_FOUND in capsys.readouterr().err
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_cli_concentration_export_on_mm4_geometry_with_synthetic_ucn(tmp_path, capsys):
-    """Real mm4 geometry + a SYNTHETIC UCN in a temp copy (symlinks); mm4 itself is untouched."""
-    from pump_viewer.cli import main
-    proj = tmp_path / 'proj'
-    proj.mkdir()
-    for name in os.listdir(MM4):
-        os.symlink(os.path.realpath(os.path.join(MM4, name)), proj / name)
-    data = np.zeros((2, 5, 208, 209), np.float32)
-    data[:, 0, 91, 108] = [1.5, 2.5]
-    write_ucn(proj / 'MT3D001.UCN', data, [(1, 1, 1, 3.0), (2, 1, 1, 7.0)])
-    assert main(['--pmwin', str(proj), '--list-transport-components']) == 0
-    assert 'component MT3D001' in capsys.readouterr().out
-    csv, png = tmp_path / 'c.csv', tmp_path / 'c.png'
-    assert main(['--pmwin', str(proj), '--data', 'concentration', '--component', 'MT3D001',
-                 '--cell', '1', '92', '109', '--export-timeseries', str(csv),
-                 '--export-timeseries-png', str(png)]) == 0
-    rows = [l for l in csv.read_text().splitlines() if not l.startswith('#')]
-    assert rows[1].startswith('3,1.500000') and rows[2].startswith('7,2.500000')
-    assert png.stat().st_size > 1000
-    assert main(['--pmwin', str(proj), '--data', 'concentration', '--component', 'MT3D009',
-                 '--cell', '1', '1', '1', '--export-timeseries', str(csv)]) == 2
 
 
 def test_closed_concentration_window_is_released(qtbot, tmp_path):

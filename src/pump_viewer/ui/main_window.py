@@ -236,6 +236,7 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda checked=False, m=mode: self._export_dialog(m))
             export_menu.addAction(action)
         export_menu.addAction('Export animation / video…').triggered.connect(self._open_video_export)
+        export_menu.addAction('Export time series to VTK…').triggered.connect(self._open_vtk_export)
         toolbar.addSeparator()
         toolbar.addWidget(QLabel('  Data: '))
         self.mode_box = QComboBox()
@@ -775,11 +776,51 @@ class MainWindow(QMainWindow):
         self.map_plot.render()
         QMessageBox.information(self, 'Saved well / drain flow cells', f'L{k+1}, TOTIM {tp.totim:g}: '+', '.join(counts)+'. Orange = WEL; teal = DRN. Markers are nonzero net CBC cells, not individual well IDs. They clear when the layer or saved time changes.')
 
+    def _open_vtk_export(self):
+        if self.pump is None:
+            QMessageBox.information(self, 'Open a model first', 'Open a structured MODFLOW / PMWIN head model before exporting VTK.')
+            return
+        if self.transport is not None:
+            QMessageBox.information(self, 'VTK export unavailable', 'This version exports hydraulic heads and drawdown from structured DIS models only.')
+            return
+        if getattr(self, '_vtk_export_dialog', None) is not None:
+            return
+        try:
+            from .vtk_export_dialog import VTKExportDialog
+            dialog = VTKExportDialog(self, self.pump, self.baseline, self.mapping,
+                                     self.state.displayed_time_index)
+        except (ValueError, ImportError) as exc:
+            QMessageBox.information(self, 'VTK export unavailable', str(exc))
+            return
+        video = getattr(self.animation_panel, 'export_dialog', None)
+        if video is not None and video.worker.running:
+            QMessageBox.information(self, 'Export busy', 'Finish or cancel video export first.')
+            dialog.deleteLater()
+            return
+        self.playback.interrupt()
+        if self.coordinator.active or self.coordinator.pool.activeThreadCount() or self._scale_pool.activeThreadCount():
+            QMessageBox.information(self, 'Model busy', 'Finish the pending frame or scale calculation before exporting.')
+            dialog.deleteLater()
+            return
+        self.timer.stop()
+        self.coordinator.quiesce()
+        self._vtk_export_dialog = dialog
+        try:
+            dialog.exec()
+        finally:
+            dialog.shutdown()
+            self._vtk_export_dialog = None
+            dialog.deleteLater()
+            if getattr(self, "_vtk_quit_requested", False):
+                self._vtk_quit_requested = False
+                QTimer.singleShot(0, self.close)
+
     def _open_video_export(self):
         if self.pump is None:
             QMessageBox.information(self, 'Open a model first', 'Choose File → Open PMWIN folder…')
             return
-        self.animation_panel.open_export()
+        if getattr(self, "_vtk_export_dialog", None) is None:
+            self.animation_panel.open_export()
 
     def _open_diagnostics(self):
         from .diagnostics_dialog import DiagnosticsDialog
@@ -1470,7 +1511,7 @@ class MainWindow(QMainWindow):
             self.map_plot.reset_camera()
 
     def request_frame(self, index):
-        if self.pump is None:
+        if self.pump is None or getattr(self, "_vtk_export_dialog", None) is not None:
             return
         self.playback.manual_seek(index)
         self.timer.stop()
@@ -1500,7 +1541,7 @@ class MainWindow(QMainWindow):
             self._refresh_section()
 
     def _time_requested(self, index):
-        if self.pump is None:
+        if self.pump is None or getattr(self, "_vtk_export_dialog", None) is not None:
             return
         self._preview_time(index)
         self.timer.start()
@@ -1558,6 +1599,8 @@ class MainWindow(QMainWindow):
             self.state = replace(self.state, drawdown_range=None)
 
     def _apply_frame(self, bundle):
+        if getattr(self, "_vtk_export_dialog", None) is not None:
+            return
         if (bundle.generation != self.state.generation or bundle.request_id != self.coordinator.sequence
                 or bundle.time_index != self.state.requested_time_index):
             return
@@ -1712,6 +1755,8 @@ class MainWindow(QMainWindow):
                         f'Ready | L{self.state.primary_layer + 1} {unit} scale {lo:.2f}…{hi:.2f}')
 
     def _start_head_scale(self):
+        if getattr(self, "_vtk_export_dialog", None) is not None:
+            return
         self._head_scale_pending = True
         task = Task((self.state.generation, 'head_scale'), lambda: scan_head_ranges(self.pump))
         self._head_task = task
@@ -1759,7 +1804,7 @@ class MainWindow(QMainWindow):
         self.section_panel.status.setText('Fixed head scale error: ' + message)
 
     def _start_scale(self):
-        if self._scale_pending:
+        if getattr(self, "_vtk_export_dialog", None) is not None or self._scale_pending:
             return
         self._scale_pending = True
         percentile = self.state.drawdown_percentile
@@ -2227,6 +2272,8 @@ class MainWindow(QMainWindow):
         self._refresh_section()
 
     def _start_section_head_scale(self):
+        if getattr(self, "_vtk_export_dialog", None) is not None:
+            return
         if self._section_head_scale_pending or self._section_head_scale_error_message:
             return
         self._section_head_scale_pending = True
@@ -2258,6 +2305,8 @@ class MainWindow(QMainWindow):
         self._refresh_section()
 
     def _start_section_scale(self):
+        if getattr(self, "_vtk_export_dialog", None) is not None:
+            return
         if self._section_scale_pending or self._section_scale_error_message or self.baseline is None:
             return
         self._section_scale_pending = True
@@ -2381,6 +2430,8 @@ class MainWindow(QMainWindow):
         self._set_drawdown_reference(token)
 
     def _set_drawdown_reference(self, token):
+        if getattr(self, '_vtk_export_dialog', None) is not None:
+            return  # the modal export borrows the current reference
         from .model import load_baseline, compute_bundle
         from .background import run_load_dialog
         from pump_viewer.analysis import BaselineMapping, DrawdownService
@@ -3080,7 +3131,7 @@ class MainWindow(QMainWindow):
                                                                    'checked on synthetic files only)']))
                 try:
                     self.statusBar().showMessage('MT3DMS concentrations: EXPERIMENTAL in 1.0 — the UCN reader is '
-                                                 'verified on synthetic test files only; no real mm4 UCN', 15000)
+                                                 'verified on synthetic test files only; no real external-project UCN', 15000)
                 except Exception:
                     pass
             self.project_tree.addTopLevelItem(QTreeWidgetItem([f'Transport: {ctx.component.name}']))
@@ -3687,6 +3738,12 @@ class MainWindow(QMainWindow):
             super().deleteLater()
 
     def closeEvent(self, event):
+        vtk_dialog = getattr(self, '_vtk_export_dialog', None)
+        if vtk_dialog is not None:
+            self._vtk_quit_requested = True
+            vtk_dialog.reject()
+            event.ignore()  # do not close numerical readers while VTK export owns them
+            return
         if self._closing:
             event.accept()
             return

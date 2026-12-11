@@ -101,6 +101,30 @@ class MF6Adapter:
         except ImportError as exc:
             raise MF6Error('MF6 requires flopy==3.12.0') from exc
         source = None
+        from pump_viewer.core.source_identity import snapshot, assert_unchanged
+        # Conservative inventory: all regular files under the simulation directory.
+        # Files outside it are not certified by this inventory.
+        from .legacy_adapter import _OPEN_CLOSE
+        directory0 = self.path.parent
+        files0 = [p for p in directory0.rglob("*") if p.is_file() and not p.is_symlink()]
+        # External arrays can be outside the simulation directory. Inspect known
+        # text package types before FloPy reads arrays, without decoding binaries.
+        package_suffixes = {'.nam','.dis','.ic','.npf','.sto','.tdis','.oc','.chd','.wel','.drn','.ghb','.riv','.rch','.rcha','.evt','.evta','.obs','.hfb','.ims'}
+        extra = set()
+        for path in files0:
+            if path.suffix.lower() not in package_suffixes:
+                continue
+            for line in path.read_text(errors='replace').splitlines():
+                match = _OPEN_CLOSE.search(line.split('#',1)[0])
+                if match:
+                    raw = next(x for x in match.groups() if x is not None)
+                    candidate = (path.parent / raw).resolve()
+                    if candidate.is_file():
+                        extra.add(candidate)
+                    candidate = (directory0 / raw).resolve()
+                    if candidate.is_file():
+                        extra.add(candidate)
+        original = snapshot([*files0, *extra])
         try:
             checkpoint("Loading MF6 input packages…")
             sim = flopy.mf6.MFSimulation.load(sim_ws=str(self.path.parent),
@@ -133,7 +157,7 @@ class MF6Adapter:
             grid.validate()
             raw = dis.idomain.array
             domain = np.ones(grid.shape, dtype=np.int32) if raw is None else np.asarray(raw, dtype=np.int32)
-            if domain.shape != grid.shape or not np.isin(domain, [-1, 0, 1]).all():
+            if domain.shape != grid.shape or np.any(domain < -1):
                 raise MF6Error('Unsupported IDOMAIN values or shape')
             # IDOMAIN=-1 is a pass-through cell, NOT a constant head (IBOUND=-1).
             ibound = (domain > 0).astype(np.int32)
@@ -201,7 +225,9 @@ class MF6Adapter:
                 budget_periods=periods, geometry_provenance={'heads': str(head), 'mf6_cbc': str(cbc) if cbc else '',
                 'idomain': 'IDOMAIN > 0 active; 0 and -1 masked', 'starting_heads': 'IC STRT is not a natural baseline'},
                 starting_heads=None if ic is None else np.asarray(ic.strt.array),
-                steady_periods=tuple(steady_periods))
+                steady_periods=tuple(steady_periods), idomain=domain.copy(),
+                vtk_source_identity={k:v for k,v in original.items() if cbc is None or Path(k).resolve()!=cbc},
+                vtk_dependencies_complete=False)
             dataset = ModelDataset(grid, transform, BoundaryConditions(ibound), source, metadata)
             dataset.validate()
             if transport is not None:
@@ -209,11 +235,13 @@ class MF6Adapter:
                     metadata.gwt_inventory = inventory(transport, dataset, times)
                 except (MF6Error, ValueError, OSError) as exc:
                     metadata.warnings += (f'GWT unavailable: {exc}',)
+            assert_unchanged(metadata.vtk_source_identity)
+            source.assert_source_identity()
             checkpoint("Model ready")
             return dataset
-        except Exception as exc:
+        except BaseException as exc:
             if source is not None:
                 source.close()
-            if isinstance(exc, (MF6Error, Cancelled)):
+            if not isinstance(exc, Exception) or isinstance(exc, (MF6Error, Cancelled)):
                 raise
             raise MF6Error(f'{self.path}: {exc}') from exc

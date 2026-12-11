@@ -38,7 +38,7 @@ def test_listing_and_missing_cbc(fixture):
 
 def test_full_offsets_scope_and_volume(fixture):
     times,deltas=period_times([(12,2,1)])
-    p=BudgetProject(fixture,shape=(2,2,3),times=times,deltas=deltas,mm4=False)
+    p=BudgetProject(fixture,shape=(2,2,3),times=times,deltas=deltas)
     c=p.cbc
     assert c.arrays_read==0 and len(c.records)==14 and not c.compact
     assert c.records[1].offset-c.records[0].offset==36+2*2*3*4
@@ -78,13 +78,12 @@ def test_compact_list_preserves_gross(tmp_path):
     assert r.rate_totals==(10,10,0,0) and r.volume_totals==(20,20,0,0)
 
 
-def test_zone_formats_and_mm4_rule(tmp_path):
+def test_zone_formats(tmp_path):
     p=tmp_path/'zone'; p.write_text('2 2 3\nCONSTANT 1\nINTERNAL (3I4)\n   0   2   2\n   0   2   2\n')
     z=read_zones(p,(2,2,3)); assert np.all(z[0]==1) and z[1,0,1]==2
     p.write_text('1 1 1 1 1 1\n0 2 2 0 2 2\n'); assert np.array_equal(z,read_zones(p,(2,2,3)))
     p.write_text('1 2');
     with pytest.raises(BudgetFormatError):read_zones(p,(2,2,3))
-    m=BudgetProject(tmp_path,shape=(5,2,3),mm4=True); assert np.all(m.zones[0]==1) and np.all(m.zones[2]==2) and not np.any(m.zones[[1,3,4]])
 
 
 def test_nam_unit_50_and_cli(fixture,tmp_path):
@@ -104,60 +103,10 @@ def test_nam_unit_50_and_cli(fixture,tmp_path):
     assert main(['--pmwin',str(fixture),'--totim','9','--export-budget-csv',str(out)])==2
 
 
-def _mm4(name):
-    env=os.environ.get('PMWIN_MM4_DIR')
-    paths=[Path(env)] if env else []
-    for p in paths:
-        if (p/name).is_file():return p/name
-    pytest.skip(f'{name} mm4 отсутствует: {paths}')
 
 
-def test_mm4_listing():
-    path=_mm4('output.dat'); times={(i,0):i+1 for i in range(180)}
-    records=ListingBudgetReader(path,times=times,time_unit='days').records
-    assert len(records)==180 and [r.key for r in records]==[(i,0) for i in range(180)]
-    for r,expected,totals in [(records[0],[(28501.6992,40034.9609),(23140.8848,743.8056),(0,13113.5078),(2249.01,0)],(53891.5938,53892.2734,-.6797,0)),(records[-1],[(569.0228,1087.3385),(1784.7686,3008.7153),(0,507.9385),(2249.01,0)],(4602.8013,4603.9922,-1.1909,-.03))]:
-        terms={t.name:(t.inflow,t.outflow) for t in r.rates}
-        assert [terms[n] for n in ('STORAGE','CONSTANT HEAD','DRAINS','RECHARGE')]==expected
-        assert r.rate_totals==totals
-    assert {t.name:t for t in records[-1].volumes}['DRAINS'].outflow==pytest.approx(170826.766,abs=.0001)
-    assert {t.name:t for t in records[-1].volumes}['RECHARGE'].inflow==pytest.approx(404821.438,abs=.0001)
 
 
-def test_mm4_real_cbc():
-    path=_mm4('budget.dat'); shape=(5,208,209)
-    c=CellByCellBudgetSource(path,shape,times={(i,0):i+1 for i in range(180)})
-    assert len(c)==180 and len(c.records)==1260 and c.arrays_read==0 and not c.compact
-    names={'STORAGE','CONSTANT HEAD','DRAINS','RECHARGE',*FACE_TERMS}
-    assert all(set(c.get_terms(i))==names for i in range(180))
-    assert c.records[-1].end==path.stat().st_size and c.records[1].offset-c.records[0].offset==869476
-    assert float(c.read_term(179,'DRAINS').sum())==pytest.approx(-507.9384765625,abs=1e-4)
-    assert c.arrays_read==1
-    z=np.zeros(shape,dtype=int); z[0]=1; z[2]=2
-    svc=ZoneBudgetService(c,z)
-    domain=svc.record(179); drain=next(t for t in domain.rates if t.name=='DRAINS')
-    assert drain.outflow==pytest.approx(507.9385,abs=.01)
-    assert c.arrays_read==5
-    l1=svc.record(179,'layer',0); z1=svc.record(179,'zone',1)
-    assert l1.rates==z1.rates
-    listing=path.parent/'output.dat'
-    if listing.is_file():
-        # Both gross sums and net are checked, without forcing CBC to match
-        # the listing's gross constant-head values. Float32 sums and printed
-        # precision differ: 0.2 m³/day absolute tolerance for these large rates.
-        records=ListingBudgetReader(listing,times=c.times,time_unit='days').records
-        assert len(records)==180
-        for index,gross_delta in ((0,203.679),(179,64.66)):
-            actual=svc.record(index); expected=records[index]
-            a={t.name:t for t in actual.rates}; e={t.name:t for t in expected.rates}
-            for name in ('STORAGE','DRAINS','RECHARGE'):
-                assert a[name].inflow==pytest.approx(e[name].inflow,abs=.2)
-                assert a[name].outflow==pytest.approx(e[name].outflow,abs=.2)
-            ac,ec=a['CONSTANT HEAD'],e['CONSTANT HEAD']
-            assert ec.inflow-ac.inflow==pytest.approx(gross_delta,abs=.2)
-            assert ec.outflow-ac.outflow==pytest.approx(gross_delta,abs=.2)
-            assert ac.inflow-ac.outflow==pytest.approx(ec.inflow-ec.outflow,abs=.2)
-            assert actual.rate_totals[2]==pytest.approx(expected.rate_totals[2],abs=.2)
 
 
 def test_compact_dense_and_layer_arrays(tmp_path):
@@ -191,18 +140,6 @@ def test_pmwin_zone_control_and_missing_step(tmp_path):
     assert svc.record(1).rates[0].inflow==2
 
 
-def test_mm4_old_listing_without_cbc():
-    value=os.environ.get('PMWIN_MM4_DIR')
-    if not value: pytest.skip('Set PMWIN_MM4_DIR to an external mm4 dataset')
-    root=Path(value)
-    if not (root/'output.dat').is_file() or (root/'budget.dat').is_file():pytest.skip('External mm4 dataset without the expected listing-only state is unavailable')
-    from pump_viewer.io.pmwin import PmwinAdapter
-    ds=PmwinAdapter(root).load()
-    try:
-        project=BudgetProject.from_dataset(ds)
-        assert project.cbc is None and len(project.keys)==180
-        assert project.record((0,0)).rate_totals[0]==53891.5938
-    finally:ds.close()
 
 
 def test_listing_fixed_width_180_and_listing_only_cli(fixture,tmp_path):

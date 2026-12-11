@@ -32,8 +32,6 @@ The published `SHA256SUMS.txt` also lists `build-manifest.json`, which is not at
 
 ## Reported acceptance
 
-Historical acceptance on the real mm4 PMWIN/MODFLOW project: 5 × 208 × 209 cells (217,360 cells), 180-day simulation, 180 saved states. At TOTIM 180, layer 1 head range 149.21–160.60 m; DRN OUT 507.9385 m³/day; budget discrepancy −0.03%; 13 dry cells. The populated map was observed after approximately 23 seconds on Mac (previously approximately 290 seconds to ready data). The 1.1 GB budget.dat is indexed on demand. These observations are case-specific, not performance guarantees or independent model validation, and are not new 1.0.0 test results.
-
 | Platform | Passed | Skipped | Failed |
 | --- | ---: | ---: | ---: |
 | Linux, without GIS extras | 735 | 27 | 0 |
@@ -70,3 +68,4 @@ Third-party source archives: https://github.com/dayermakova/pump-viewer/releases
 ## Links
 
 [Project website](https://dayermakova.github.io/pump-viewer/) · [Source repository](https://github.com/dayermakova/pump-viewer) · [Issues](https://github.com/dayermakova/pump-viewer/issues)
+

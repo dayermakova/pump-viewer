@@ -265,7 +265,7 @@ class ObservationPanel(QWidget):
         self.layer_box.addItem('All layers', None)
         for k in range(nlay):
             self.layer_box.addItem(f'L{k + 1}', k)
-        if kinds:   # default: the first kind with points (head on mm4), not a mix of identical markers
+        if kinds:   # default: the first kind with points (head on external-project), not a mix of identical markers
             self.kind_box.setCurrentIndex(1)
         for box in (self.kind_box, self.layer_box):
             box.blockSignals(False)

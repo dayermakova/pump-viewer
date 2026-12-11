@@ -111,3 +111,5 @@ ASCII pathline, endpoint and timeseries outputs; optional MF6 DIS/DISV grid over
 ## GIS (MVP-12)
 
 DIS/DISV/PMWIN cell-centred head, drawdown and concentration maps with approximate contours; GeoJSON vector import/export, optional Shapefile and GeoTIFF. Model CRS is not guessed; unknown CRS remains local. See [MVP-12](MF6_MVP_12.md).
+
+Structured DIS head and fixed-reference drawdown export: VTU/PVD. See [VTK Core](VTK_CORE.md); DISV/DISU and transport exports are not included.

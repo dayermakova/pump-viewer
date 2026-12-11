@@ -26,6 +26,10 @@ class ModelMetadata:
     porosity_source: str | None = None
     starting_heads: NDArray | None = None
     steady_periods: tuple[int, ...] = ()
+    # MF6 DIS raw domain; BoundaryConditions retains the legacy active mask.
+    idomain: NDArray | None = None
+    vtk_source_identity: dict | None = None
+    vtk_dependencies_complete: bool = False
 
     def __post_init__(self) -> None:
         self.source_files = tuple(self.source_files)

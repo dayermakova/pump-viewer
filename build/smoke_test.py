@@ -96,7 +96,7 @@ def main() -> int:
         raise SystemExit("Missing expected readable no-model export diagnostic.")
 
     if bool(args.pmwin) != bool(args.baseline):
-        raise SystemExit("Supply both --pmwin and --baseline for the mm4 smoke export.")
+        raise SystemExit("Supply both --pmwin and --baseline for the external-project smoke export.")
 
     if args.pmwin:
         if args.fixture_info is not None:

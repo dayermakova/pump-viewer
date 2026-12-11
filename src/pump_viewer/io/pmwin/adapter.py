@@ -1,8 +1,11 @@
 """Read-only PMWIN project loader; binary heads delegated to module B."""
 from __future__ import annotations
 import hashlib
+import os
+import json
 from pathlib import Path
 import numpy as np
+from pump_viewer.core.source_identity import snapshot, assert_unchanged
 from pump_viewer.core import (BoundaryConditions, GridTransform, ModelDataset,
                               ModelMetadata, TimeUnit, IncompleteDatasetError)
 from pump_viewer.io.modflow import ModflowBinaryHeadSource
@@ -33,15 +36,16 @@ class PmwinAdapter:
     impossible; failure is explicit rather than synthesizing heads from STRT.
     """
     def __init__(self, project_dir: str|Path):
-        self.project_dir=Path(project_dir)
+        self.project_dir=Path(project_dir).expanduser().absolute()
         self.geometry: PmwinLayerGeometry|None=None
         self.bas=None
         self.discret=None
 
-    def load(self, heads_path: str|Path|None=None)->ModelDataset:
+    def load(self, heads_path: str|Path|None=None, *, hdry: float|None=None)->ModelDataset:
         directory=self.project_dir
         dis_file=directory/'discret.dat'; bas_file=directory/'bas.dat'
         checkpoint("Reading PMWIN grid and boundary conditions…")
+        original=snapshot((dis_file, bas_file))
         d=PmwinDiscretReader().read(dis_file)
         b=PmwinIboundReader().read(bas_file,expected_shape=(d.nlay,d.nrow,d.ncol),
                                     expected_nper=d.nper,expected_itmuni=d.itmuni)
@@ -58,6 +62,9 @@ class PmwinAdapter:
             heads_file=found[0]
         else:
             heads_file=Path(heads_path)
+        original.update(snapshot((heads_file,)))
+        if hdry is not None and not np.isfinite(hdry):
+            raise ValueError("HDRY must be finite")
         if d.itmuni not in _TIME:
             raise PmwinFormatError(f'{dis_file}: unsupported ITMUNI={d.itmuni}')
         warnings=[]
@@ -66,44 +73,58 @@ class PmwinAdapter:
         elif d.lenuni!=2:
             raise PmwinFormatError(f'{dis_file}: LENUNI={d.lenuni} is not metre units; conversion not implemented')
         if any(p.flag=='SS' for p in d.stress_periods):
-            warnings.append('discret.dat contains SS flag; mm4 BCF5 listing reports TRANSIENT SIMULATION (applies only to byte-verified mm4)')
+            warnings.append('SS is the literal input flag; verify solver listing before interpreting steady conditions.')
         if heads_file.name=='last_heads.bin':
-            warnings.append('Only last_heads.bin is present: one recorded frame, not a full 180-step heads.dat')
-        if transform.crs is None:
-            warnings.append('Local model coordinates only: CRS and geographic origin are unconfirmed; origin=(0,0)')
-        # Only a byte-identical, verified mm4 input pair qualifies for the
-        # external BCF5/output.dat evidence supporting HDRY and transient mode.
-        checkpoint("Checking model input files…")
+            warnings.append('Only the available binary saved states are used.')
+        warnings.append('Local model coordinates; CRS and geographic origin unconfirmed.')
         dis_sha=_hash(dis_file); bas_sha=_hash(bas_file)
-        mm4=(dis_sha=='147e3d29d388b1c08994e7bed90b8ad555f8d0e3f87c22e534e9947388fb69b1'
-             and bas_sha=='5d79ceb496105cc8173d651e18aa841ac251c82c8fcda58304b945b26fd4684c')
-        if mm4 and not any(p.flag=='SS' for p in d.stress_periods):
-            raise PmwinFormatError(f'{dis_file}: verified mm4 has changed stress period metadata')
-        if mm4 and not np.isclose(b.hnoflo,-999.99,rtol=0,atol=1e-8):
-            raise PmwinFormatError(f'{bas_file}: mm4 HNOFLO expected -999.99, found {b.hnoflo}')
+        profile = {}
+        profile_path = os.environ.get('PV_PMWIN_PROFILE')
+        if profile_path:
+            profile_path = Path(profile_path).expanduser().absolute()
+            original.update(snapshot((profile_path,)))
+            profile = json.loads(profile_path.read_text())
+            if profile.get('dis_sha256') != dis_sha or profile.get('bas_sha256') != bas_sha:
+                raise ValueError('Local PMWIN profile does not match the model input files.')
+            if hdry is None and profile.get('hdry') is not None:
+                hdry = float(profile['hdry'])
+                if not np.isfinite(hdry):
+                    raise ValueError('Profile HDRY must be finite')
+        steady = tuple(profile.get('steady_periods', ()))
+        if any(type(i) is not int or i < 0 or i >= d.nper or d.stress_periods[i].flag != 'SS' for i in steady):
+            raise ValueError('Invalid confirmed steady periods in local profile.')
         provenance=dict(d.sources)
         provenance.update(b.sources)
         provenance['laycbd']=f'{dis_file}; header line 3; confirmed: parsed file'
         provenance['stress_periods']=f'{dis_file}; final period records; confirmed: parsed file; SS/TR are literal file flags'
         provenance['heads']=f'{heads_file}; ModflowBinaryHeadSource (module B); confirmed: indexed binary output'
-        provenance['transform']='local SW origin (0,0), north-first rows; mm4 convention; CRS unconfirmed'
-        if mm4:
-            provenance['hdry']='-1e30; independently documented BCF5/output.dat listing for mm4 (not read here)'
-            provenance['hnoflo']+= '; corroborated by mm4 listing'
+        provenance['transform']='local SW origin, north-first rows; CRS unconfirmed'
+        if hdry is not None:
+            provenance['hdry']='user-confirmed solver marker'
+        else:
+            warnings.append('HDRY unknown; confirm the marker from solver documentation before scientific use.')
+        for key in ('section_target_layers', 'section_checked_layers'):
+            if key in profile:
+                layers = profile[key]
+                if not isinstance(layers,list) or not layers or any(type(k) is not int or not 0 <= k < d.nlay for k in layers):
+                    raise ValueError('Invalid local profile layer selection')
+                provenance[key] = ','.join(map(str,layers))
+        if 'layer_type' in profile:
+            provenance['layer_type'] = str(profile['layer_type'])
         porosity, porosity_source, porosity_path = read_effective_porosity(directory, grid, b.ibound)
         files=(dis_file,bas_file,heads_file) + ((porosity_path,) if porosity_path else ())
         if porosity_path:
             provenance['effective_porosity'] = porosity_source
         checkpoint("Checking saved head file…")
-        metadata=ModelMetadata(name=directory.name or 'PMWIN',source_format='pmwin-mm4' if mm4 else 'pmwin',
+        metadata=ModelMetadata(name=directory.name or 'PMWIN',source_format='pmwin',
                                length_unit='metres (project convention)' if d.lenuni==0 else 'metres (LENUNI=2)',
                                time_unit=_TIME[d.itmuni],source_files=tuple(str(f) for f in files),
                                source_hashes={str(dis_file):dis_sha,str(bas_file):bas_sha,str(heads_file):_hash(heads_file)},warnings=tuple(warnings),
                                geometry_provenance=provenance,adapter_version='pmwin-c/1.0',
-                               hdry=-1e30 if mm4 else None,hnoflo=b.hnoflo,
+                               hdry=hdry,hnoflo=b.hnoflo,
                                effective_porosity=porosity, porosity_source=porosity_source,
                                starting_heads=b.strt,
-                               steady_periods=() if mm4 else tuple(i for i,p in enumerate(d.stress_periods) if p.flag=='SS'))
+                               steady_periods=steady, vtk_source_identity=original, vtk_dependencies_complete=True)
         # Parsing/header checks are performed by module B, not replicated here.
         checkpoint("Indexing saved head times and layers…")
         source=ModflowBinaryHeadSource(heads_file,nlay=d.nlay,nrow=d.nrow,ncol=d.ncol,
@@ -120,11 +141,13 @@ class PmwinAdapter:
             # Binary source validates the strict header index, without reading
             # every payload. On-demand reads retain truncation checks.
             dataset.validate()
+            assert_unchanged(original)
+            source.assert_source_identity()
             return dataset
         except BaseException:
             source.close()
             raise
 
 
-def load_pmwin_project(directory: str|Path, heads_path: str|Path|None=None)->ModelDataset:
-    return PmwinAdapter(directory).load(heads_path=heads_path)
+def load_pmwin_project(directory: str|Path, heads_path: str|Path|None=None, *, hdry=None)->ModelDataset:
+    return PmwinAdapter(directory).load(heads_path=heads_path, hdry=hdry)

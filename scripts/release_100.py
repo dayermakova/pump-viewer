@@ -473,7 +473,7 @@ def final_replacement(app,replacement,project,out):
     with (out/'replacement.log').open('wb') as log:
         subprocess.run(['/bin/bash',str(ROOT/'build/lgpl_replacement_test.sh'),str(app),str(replacement),str(lab)],env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
     copy=lab/'PumpViewer-replacement.app'; signature(copy); candidate_version(copy)
-    print('Replacement GUI: check mm4 Head, Drawdown, 3D and PNG export outside project; close normally.',flush=True)
+    print('Replacement GUI: check external-project Head, Drawdown, 3D and PNG export outside project; close normally.',flush=True)
     with (out/'replacement-gui.log').open('wb') as log:
         result=subprocess.run([str(copy/EXE),'--pmwin',str(project)],env=env,stdout=log,stderr=subprocess.STDOUT).returncode
     text=(out/'replacement-gui.log').read_text(errors='replace')
@@ -491,7 +491,7 @@ def technical(a):
     native_mac(); checkout=clean_commit()
     e=Evidence(a.evidence); old=a.original.resolve(); app=a.candidate.resolve(); stage=a.stage.resolve()
     commit=candidate_source_commit(app,checkout)
-    require(a.project.is_dir(),'mm4 folder missing')
+    require(a.project.is_dir(),'external-project folder missing')
     checksums(stage,a.stage_sums)
     previous=read_json(stage/'review.json'); inv=read_json(stage/'THIRD_PARTY_INVENTORY.json')
     require(previous['status']=='REVIEW_PENDING' and not previous.get('files_sha256'),'Expected unfrozen reconciled stage')

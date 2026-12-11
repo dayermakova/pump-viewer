@@ -1,4 +1,4 @@
-"""Real adapter/CI fixture and optional real mm4; no synthetic substitution."""
+"""Real adapter/CI fixture and optional real external model; no synthetic substitution."""
 import importlib.util
 import json
 import os
@@ -36,36 +36,6 @@ def test_ci_fixture_section(ci_project):
         base.close(); pump.close()
 
 
-def test_mm4_real_section():
-    directory=os.getenv('PMWIN_MM4_DIR'); baseline=os.getenv('PUMP_VIEWER_BASELINE')
-    if not directory or not baseline:
-        pytest.skip('Нужны PMWIN_MM4_DIR и PUMP_VIEWER_BASELINE')
-    root=Path(directory)
-    if not all(p.is_file() for p in (root/'discret.dat',root/'bas.dat',Path(baseline))) or not any((root/n).is_file() for n in ('heads.dat','last_heads.bin')):
-        pytest.skip('Отсутствуют файлы настоящей mm4')
-    pump=PmwinAdapter(root).load(); base=None
-    try:
-        if (root/'heads.dat').is_file():
-            assert Path(pump.heads.path).name=='heads.dat'
-        base=load_baseline(pump,baseline)
-        mapping=BaselineMapping(steady_baseline_index=0)
-        index=_time_index(pump.heads.time_axis,180)
-        service=SectionService()
-        profile=service.calculate(pump,SectionLine.column(104),index,base,mapping)
-        assert profile.heads.shape==(5,208) and profile.totim==180
-        assert profile.geometry.rows[104]==104 and profile.geometry.columns[104]==104
-        assert profile.geometry.distance[104]==pytest.approx(1045,abs=1e-10)
-        np.testing.assert_allclose(profile.heads[:,104],[149.34988403320312,149.24453735351562,
-            149.13633728027344,136.21388244628906,123.30000305175781],rtol=0,atol=0)
-        np.testing.assert_allclose(profile.drawdown[:,104],[6.151689677210612,5.9556365115182075,
-            5.754266448695063,2.875934970832702,-3.051757815342171e-6],rtol=0,atol=2e-12)
-        np.testing.assert_allclose(profile.geometry.top[:,104],[155.2,147.3,147.,134.2,118.],rtol=0,atol=1e-5)
-        np.testing.assert_allclose(profile.geometry.bottom[:,104],[147.3,147.,134.2,118.,110.],rtol=0,atol=1e-5)
-        dry=service.calculate(pump,SectionLine.row(92),index,base,mapping)
-        assert dry.dry[0,103] and np.isnan(dry.heads[0,103]) and np.isnan(dry.drawdown[0,103])
-    finally:
-        if base is not None: base.close()
-        pump.close()
 
 
 @pytest.mark.parametrize('flag',['--export-map','--export-3d','--export-section'])

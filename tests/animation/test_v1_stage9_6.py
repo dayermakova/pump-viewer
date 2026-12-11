@@ -17,7 +17,7 @@ from tests.ui.test_v1_stage9_4 import fake_paths
 # -- RC-03: seeds / drawable / shown ------------------------------------------------------------
 def test_rc03_counts_distinguish_seeds_drawable_shown():
     paths = fake_paths((70, 0, 248))
-    # one L1 seed without a drawable line (single point), like the mm4 case "69 of 70"
+    # one L1 seed without a drawable line (single point), like the synthetic case "one missing path"
     paths[5].points = paths[5].points[:1]
     c = vs.pathline_counts(paths, (0,))
     assert c == dict(calculated=318, seeds=70, drawable=69)

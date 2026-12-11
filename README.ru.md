@@ -2,13 +2,9 @@
 
 [Сайт проекта](https://dayermakova.github.io/pump-viewer/) · [Релиз 1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) · [Скачать DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) · [English README](README.md)
 
-[![Демонстрация Pump Viewer: sample MODFLOW model](docs/assets/demo/pump-viewer-1.0.0-demo-poster.jpg)](https://dayermakova.github.io/pump-viewer/#demo)
 
-[Смотреть демо (27,6 с, без звука)](https://dayermakova.github.io/pump-viewer/#demo) — sample MODFLOW model: развитие понижения и 3D-облёт.
 
-![Карта напоров и 3D-модель mm4](docs/assets/screenshot-main.png)
 
-*Иллюстрация исторической приёмки 0.10.x на модели mm4.*
 
 Pump Viewer — настольный постпроцессор результатов гидрогеологических моделей.
 Программа читает поддерживаемые результаты PMWIN, MODFLOW-2005/NWT и MODFLOW 6 GWF/DIS и
@@ -122,21 +118,6 @@ pump-viewer --modflow /path/to/mfsim.nam
 pump-viewer disv --modflow /path/to/mfsim.nam --gui
 ```
 
-## Проверка на реальной модели
-
-Историческая приёмка 0.10.x на mm4 (PMWIN/MODFLOW): 5 × 208 × 209 = 217 360 ячеек, 180 суток и 180 сохранённых состояний.
-
-| Показатель | Результат |
-| --- | ---: |
-| Напоры L1 при TOTIM 180 | 149,21–160,60 м |
-| DRN OUT | 507,9385 м³/сут |
-| Невязка баланса | −0,03% |
-| Сухие ячейки | 13 |
-| Время до заполненной карты на Mac | ~23 с (ранее ~290 с до готовности данных) |
-| budget.dat | 1,1 ГБ, индексируется по запросу |
-
-Историческая регрессия исходников: Linux без GIS — 735 passed / 27 skipped / 0 failed; macOS — 711 / 51 / 0. Это не новые результаты тестирования 1.0.0, не независимая валидация модели и не гарантия скорости на других данных.
-
 ## Документация
 
 - [Руководство пользователя](USER_GUIDE.md)
@@ -203,3 +184,5 @@ MVP-12.1 исправляет представление CRS из FloPy и на�
 ## Участие в разработке
 
 Приглашаем гидрогеологов и разработчиков: [правила участия](CONTRIBUTING.md), [кодекс поведения](CODE_OF_CONDUCT.md), [план 1.1](roadmap-1.1.md). Ошибки и предложения — в [Issues](https://github.com/dayermakova/pump-viewer/issues), вопросы — в [Discussions](https://github.com/dayermakova/pump-viewer/discussions).
+
+Экспорт структурированных моделей в VTU/PVD (исходники разработки): [VTK Core](VTK_CORE.md). Экспортированные научные данные не обезличиваются.

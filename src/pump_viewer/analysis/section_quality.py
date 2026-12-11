@@ -7,21 +7,25 @@ from .masks import HeadValidity
 from .drawdown import DrawdownService
 
 
-def verified_mm4(dataset):
-    # The PMWIN adapter sets this only for the verified DIS/BAS hash pair.
-    return dataset.metadata.source_format == 'pmwin-mm4' and dataset.grid.nlay == 5
+def _configured_layers(dataset, key):
+    value = dataset.metadata.geometry_provenance.get(key)
+    if value is None:
+        return None
+    layers = tuple(int(k) for k in value.split(','))
+    if not layers or any(k < 0 or k >= dataset.grid.nlay for k in layers):
+        raise ValueError('Configured layer outside grid')
+    return layers
 
 
 def target_layers(dataset):
-    # Documented in docs/briefs/J_particles.md; not a generic odd-layer rule.
-    return (0, 2) if verified_mm4(dataset) else tuple(range(dataset.grid.nlay))
+    return _configured_layers(dataset, 'section_target_layers') or tuple(range(dataset.grid.nlay))
 
 
 def checked_layers(dataset):
-    """Layers for which below-bottom heads deserve a *suspect*, not dry, flag."""
-    if verified_mm4(dataset):
-        # L4 has STRT=0 and different solver/baseline provenance; see control_cells.
-        return (0, 3)
+    """Layers for which below-bottom heads deserve a suspect flag."""
+    configured = _configured_layers(dataset, 'section_checked_layers')
+    if configured is not None:
+        return configured
     text = dataset.metadata.geometry_provenance.get('layer_type', '')
     match = re.fullmatch(r'(BCF6?|LPF|UPW)\.(LAYCON|LAYTYP)=\[([\d,\s+-]+)\]', text)
     if not match:

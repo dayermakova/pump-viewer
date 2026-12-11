@@ -12,7 +12,6 @@ from pump_viewer.io.observations import (read_pmwin_observation_file, load_pmwin
 from pump_viewer.analysis.timeseries import (cell_time_series, match_pairs, fit_metrics, write_series_csv,
                                              SeriesCache, TIME_MATCH_RTOL)
 
-MM4 = os.environ.get('PMWIN_MM4_DIR')
 BASE = os.environ.get('PUMP_VIEWER_BASELINE')
 
 
@@ -163,55 +162,7 @@ def test_series_cache_key_separates_mode_and_baseline():
     assert c.get(k1) is None and c.get(k3) == 3
 
 
-@pytest.mark.skipif(not MM4, reason='PMWIN_MM4_DIR not set')
-def test_real_mm4_observation_files():
-    from pump_viewer.ui.model import open_scenario
-    pump, base, mapping = open_scenario(MM4, None)
-    try:
-        files = {f.kind: f for f in load_pmwin_observations(MM4, pump.grid)}
-        assert files['drawdown'].status == 'missing'
-        for kind in ('head', 'concentration', 'compaction', 'subsidence'):
-            f = files[kind]
-            assert f.status == 'ok' and f.size_bytes == 225782 and f.n_points == 180
-            assert f.n_observed_values == 0 and f.metadata['undecoded_value_records'] == 0
-        head = files['head'].points
-        assert sum(p.layer == 0 for p in head) == 143 and sum(p.layer == 2 for p in head) == 37
-        assert all(p.inside for p in head)
-        assert all(pump.boundaries.ibound[p.layer, p.row, p.column] != 0 for p in head)
-        p1 = head[0]
-        assert p1.name == '1' and p1.metadata['world_xy'] == (8078.0, 14880.0)
-        assert (p1.layer, p1.row, p1.column) == (0, 70, 117)
-        assert read_pmwin_grid_origin(Path(MM4) / 'mm4.grd') == (6899.0, 15583.0, 0.0)
-    finally:
-        pump.close()
 
 
-@pytest.mark.skipif(not (MM4 and BASE), reason='mm4 / baseline not set')
-def test_real_mm4_cell_series_matches_frames():
-    from pump_viewer.ui.model import open_scenario
-    pump, base, mapping = open_scenario(MM4, BASE)
-    try:
-        s = cell_time_series(pump, 0, 70, 117, mode='drawdown', baseline=base, mapping=mapping)
-        assert len(s.times) == 180 and s.n_valid == 180
-        b = float(base.heads.read_frame(0)[0, 70, 117])
-        for day in (1, 90, 180):
-            h = float(pump.heads.read_frame(day - 1)[0, 70, 117])
-            assert s.times[day - 1] == day and s.values[day - 1] == b - h
-    finally:
-        pump.close(); base.close()
 
 
-@pytest.mark.skipif(not MM4, reason='PMWIN_MM4_DIR not set')
-def test_cli_headless_exports(tmp_path, capsys):
-    from pump_viewer.cli import main
-    rc = main(['--pmwin', MM4, '--list-observations', '--export-observations', str(tmp_path / 'p.csv'),
-               '--cell', '3', '107', '101', '--export-timeseries', str(tmp_path / 't.csv'),
-               '--export-timeseries-png', str(tmp_path / 't.png'), '--totim', '90'])
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert 'head          ok       points= 180 observed=   0' in out and 'drawdown      missing' in out
-    assert len((tmp_path / 'p.csv').read_text().splitlines()) == 2 + 720
-    rows = [r for r in (tmp_path / 't.csv').read_text().splitlines() if not r.startswith('#')]
-    assert len(rows) == 181 and rows[0].startswith('totim,head_m')
-    assert (tmp_path / 't.png').stat().st_size > 10000
-    assert main(['--pmwin', MM4, '--observation-id', 'head:nope', '--export-timeseries', str(tmp_path / 'x.csv')]) == 2

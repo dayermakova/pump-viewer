@@ -222,13 +222,13 @@ def additional_licence_dependency_hits(app_root: Path) -> list[dict]:
 
 # Never shipped: client/model data, media, environments, VCS, caches, secrets.
 FORBIDDEN = [
-    (re.compile(r"(^|/)mm4(/|$)|ref-12345|\.blend$|\.rar$", re.I), "model/client data"),
+    (re.compile(r"(^|/)external-project(/|$)|private-model|\.blend$|\.rar$", re.I), "model/client data"),
     (re.compile(r"\.(mp4|mov|avi|mkv)$", re.I), "video media"),
     (re.compile(r"(^|/)\.venv(/|$)", re.I), "virtual environment"),
     (re.compile(r"(^|/)\.git(/|$)|(^|/)\.github(/|$)", re.I), "VCS metadata"),
     (re.compile(r"(^|/)(\.pytest_cache|\.mypy_cache|\.ruff_cache)(/|$)", re.I), "tool cache"),
     (re.compile(r"(^|/)(\.env|id_rsa|id_ed25519|credentials|hosts\.yml)$|\.(pem|p12|pfx|key)$", re.I), "secret"),
-    (re.compile(r"(^|/)(natural2-heads\.npz|heads\.dat|budget\.dat|last_heads\.bin)$", re.I), "model results"),
+    (re.compile(r"(^|/)([^/]+\.npz|heads\.dat|budget\.dat|last_heads\.bin)$", re.I), "model results"),
     # FFmpeg is never shipped (RC1 decision): no executables and no libav*/libsw* libraries (e.g. from QtMultimedia)
     (re.compile(r"(^|/)(ffmpeg|ffprobe)(\.exe)?$|(^|/)(lib)?(avcodec|avformat|avutil|avdevice|avfilter|swscale|swresample)"
                 r"[-.\w]*\.(so[.\d]*|dylib|dll)$", re.I), "FFmpeg (must not be bundled)"),

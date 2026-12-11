@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail-closed checks for the public Pump Viewer 1.0.0 source tree."""
 from __future__ import annotations
-import fnmatch, json, re, subprocess, sys
+import fnmatch, json, os, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +80,19 @@ for p in tracked:
 # Scan indexed UTF-8 text for private workstation paths, including bare roots.
 # Construct the expression so the detector does not match its own source.
 private_path = re.compile(r"/" + r"(?:workspace|Users|home)(?=/|[\s\x22\x27]|$)")
+denylist = os.environ.get('PV_PRIVATE_DENYLIST')
+private_tokens = []
+if denylist:
+    deny_path = Path(denylist).resolve()
+    if deny_path.is_relative_to(ROOT):
+        fail('Private denylist must be outside the repository')
+    else:
+        private_tokens = [line.strip().casefold() for line in deny_path.read_text().splitlines() if line.strip()]
 for p in tracked:
+    if any(token in p.casefold() for token in private_tokens):
+        fail('Private identifier in indexed filename (see local index)')
+    if Path(p).suffix.lower() in {".vtu", ".pvtu", ".pvd", ".vtkhdf"} or Path(p).name.lower() in {"heads.dat", "last_heads.bin", "budget.dat", "export-summary.json", "acceptance.local.json"} or Path(p).name.endswith(".local.json") or any(".partial-" in part for part in Path(p).parts):
+        fail(f"local scientific artifact indexed: {p}")
     fp = ROOT/p
     if not fp.is_file():
         fail(f"tracked file missing from worktree: {p}")
@@ -91,6 +103,10 @@ for p in tracked:
     except subprocess.CalledProcessError:
         fail(f"cannot read indexed file: {p}")
         continue
+    if any(token in data.casefold() for token in private_tokens):
+        fail(f"Private identifier in indexed text: {p}")
+    if Path(p).name == "metadata.json" and "source_grid_shape" in data and "timesteps" in data:
+        fail(f"scientific export metadata indexed: {p}")
     if private_path.search(data):
         fail(f"private local path remains in tracked file: {p}")
 
