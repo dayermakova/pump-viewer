@@ -105,62 +105,10 @@ def test_subsidence_series_and_playback_axis(qtbot, tmp_path):
     win.close()
 
 
-MM4 = __import__('os').environ.get('PMWIN_MM4_DIR')
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_mm4_cli_reports_missing_deformation(tmp_path, capsys):
-    from pump_viewer.cli import main
-    assert main(['--pmwin', MM4, '--list-deformation-results']) == 0
-    out = capsys.readouterr().out
-    assert COMPACTION_NOT_FOUND in out and SUBSIDENCE_NOT_FOUND in out
-    assert 'points only (no measurements)' in out
-    for kind, msg in (('compaction', COMPACTION_NOT_FOUND), ('subsidence', SUBSIDENCE_NOT_FOUND)):
-        csv = tmp_path / f'{kind}.csv'
-        assert main(['--pmwin', MM4, '--data', kind, '--cell', '1', '92', '109',
-                     '--export-timeseries', str(csv)]) == 3
-        assert not csv.exists() and msg in capsys.readouterr().err
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_cli_deformation_export_on_mm4_geometry_with_synthetic_file(tmp_path, capsys):
-    """Real mm4 geometry + a SYNTHETIC deformation file in a temp copy (symlinks); mm4 untouched."""
-    import os
-    from tests.io.deformation.deformation_writer import write_records
-    from pump_viewer.cli import main
-    proj = tmp_path / 'proj'
-    proj.mkdir()
-    for name in os.listdir(MM4):
-        os.symlink(os.path.realpath(os.path.join(MM4, name)), proj / name)
-    s = np.zeros((208, 209), np.float32); s[91, 108] = -0.0123
-    c = np.zeros((208, 209), np.float32); c[91, 108] = 0.00456
-    recs = [(1, 1, 5.0, 5.0, 'SUBSIDENCE', 1, s), (1, 1, 5.0, 5.0, 'LAYER COMPACTION', 2, c),
-            (1, 2, 9.0, 9.0, 'SUBSIDENCE', 1, s * 2), (1, 2, 9.0, 9.0, 'LAYER COMPACTION', 2, c * 2)]
-    write_records(proj / 'mm4.sub_out', recs)
-    assert main(['--pmwin', str(proj), '--list-deformation-results']) == 0
-    out = capsys.readouterr().out
-    assert 'subsidence: mm4.sub_out' in out and 'layers [2]' in out
-    csv, png = tmp_path / 's.csv', tmp_path / 's.png'
-    assert main(['--pmwin', str(proj), '--data', 'subsidence', '--units', 'mm', '--cell', '1', '92', '109',
-                 '--export-timeseries', str(csv), '--export-timeseries-png', str(png)]) == 0
-    txt = csv.read_text(encoding='utf-8')
-    rows = [l for l in txt.splitlines() if not l.startswith('#')]
-    assert rows[0].startswith('totim,subsidence_mm')
-    vals = [float(r.split(',')[1]) for r in rows[1:]]
-    assert vals == pytest.approx([float(np.float32(-0.0123)) * 1000, float(np.float32(-0.0246)) * 1000])
-    assert 'units mm' in txt and 'land surface' in txt and 'mm4.sub_out' in txt
-    assert png.stat().st_size > 1000
-    csv2 = tmp_path / 'c.csv'
-    assert main(['--pmwin', str(proj), '--data', 'compaction', '--cell', '2', '92', '109',
-                 '--export-timeseries', str(csv2)]) == 0
-    rows = [l for l in csv2.read_text().splitlines() if not l.startswith('#')]
-    got = [np.float32(float(r.split(',')[1])) for r in rows[1:]]
-    assert got == [np.float32(0.00456), np.float32(0.00912)]          # float32 round-trip, sign/value kept
-    assert main(['--pmwin', str(proj), '--data', 'compaction', '--cell', '1', '92', '109',
-                 '--export-timeseries', str(csv2)]) == 0     # layer 1 has no record: empty values
-    rows = [l for l in csv2.read_text().splitlines() if not l.startswith('#')]
-    assert rows[1].split(',')[1] == ''
-    assert os.path.islink(proj / 'mm4.nam')                    # project files are untouched symlinks
 
 
 def _pt(kind, layer, row=3, col=4):

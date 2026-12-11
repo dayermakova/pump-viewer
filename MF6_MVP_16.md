@@ -37,15 +37,11 @@ bash scripts/run_mvp16_checks.sh --require-mf6 --require-mp7 \
   --output "$(mktemp -d)/acceptance"
 ```
 
-GIS environment with the real mm4 project:
-
 ```sh
 PV_MVP12_REQUIRE_GIS=1 PV_MVP12_RSS=1 \
   bash scripts/run_mvp16_checks.sh --require-mf6 --require-mp7 \
   --pmwin "$PROJECT" --output "$(mktemp -d)/acceptance"
 ```
-
-`--pmwin` is the optional mm4 regression, not a generic arbitrary-model analytic check: grid, 180 times and last discrepancy are asserted by the existing MVP-15 checker. The project is read only. The new stage runner prints and saves `summary.md` and `summary.json` plus one log per stage; independent stages continue after a failure, and the final exit code is nonzero if any required stage failed. Previous scripts still use their own evidence directories printed in logs. Source checks cover MVP-01–05 tests plus actual TWRI/transient/plume exports when mf6 is present; MVP-06–11 dedicated scripts; chained MVP-12–15; all GUI tests; standalone dialog, main-window and concentration smoke; full pytest once. Targeted suites overlap deliberately. Source-policy requires a staged, reviewed Git worktree. As of MVP-16.1 a copied source tree with no root .git marker is explicitly marked SKIP; a present but invalid Git checkout still fails. Source policy must be verified in the canonical checkout before release. Optional real solver and app omissions are marked SKIP separately from test passes. Use `--require-mf6`, `--require-mp7` and `--require-app` to fail on missing mandatory resources for the chosen gate. `PV_MVP12_REQUIRE_GIS=1` requires all three GIS packages.
 
 Expected Linux full pytest after MVP-16.1 with unchanged environment: 735 passed / 27 skipped / 0 failed without GIS, 738 / 24 / 0 with GIS. Four new tests. The baseline reported after MVP-15 was 731/27/0 and 734/24/0. Linux does not build the macOS app.
 
@@ -84,3 +80,4 @@ python scripts/verify_mvp16_app.py --app "$APP" --output "$(mktemp -d)/frozen"
 ```
 
 Inspect screenshots before declaring the candidate ready. Headless Bash/static checks do not prove native window rendering, frozen dependency discovery or macOS Bash 3.2 runtime behavior. The source verifier is not licence clearance. No publication is authorised by a green result.
+

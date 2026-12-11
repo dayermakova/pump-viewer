@@ -31,7 +31,8 @@ def field_validity(pump, frame):
         none = np.zeros(frame.shape, bool)
         return SimpleNamespace(valid=m['valid'], dry=none, inactive=~m['active'], missing=m['missing'],
                                suspect=m['suspect'], zero=m['zero'], constant=none)
-    hv = HeadValidity.classify(frame, ib, hdry=pump.metadata.hdry, hnoflo=pump.metadata.hnoflo)
+    hv = HeadValidity.classify(frame, ib, hdry=pump.metadata.hdry, hnoflo=pump.metadata.hnoflo,
+                               screen_extreme_heads=quantity(pump) == 'head')
     constant = (ib < 0) if quantity(pump) == 'concentration' else np.zeros(np.shape(frame), bool)
     none = np.zeros(np.shape(frame), bool)
     return SimpleNamespace(valid=hv.valid, dry=hv.dry, inactive=hv.inactive,

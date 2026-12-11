@@ -2,7 +2,7 @@
 
 Standalone, solver-free fixture derived from the repository's PMWIN synthetic
 format tests; generated data are not scientific reference results. Nothing from
-mm4 or a user's model is copied or modified.
+external-project or a user's model is copied or modified.
 """
 from __future__ import annotations
 import argparse

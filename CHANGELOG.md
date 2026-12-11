@@ -30,8 +30,7 @@
 
 ### Historical 0.10.x acceptance
 
-Reported final acceptance: Linux without GIS extras **735 passed / 27 skipped / 0 failed**, macOS **711 passed / 51 skipped / 0 failed**. Real mm4 PMWIN verification at TOTIM 180: layer 1 heads 149.21–160.60 m, DRN OUT 507.9385 m³/day, budget discrepancy −0.03%, 13 dry cells. Populated map observed at approximately 23 seconds on Mac, previously approximately 290 seconds to ready data; 1.1 GB CBC indexed on demand. These results are specific to the acceptance environment and model. All 13 GUI smoke windows and the local arm64 application build passed cycle 16.1 acceptance. At this historical stage prebuilt binary distribution was deferred pending LIC-02; local application builds were not notarized. See [release notes](RELEASE_NOTES_v0.10.0-beta.md).
-
 ## 0.9.0 beta
 
 Initial public MIT source release; PMWIN and supported MODFLOW-2005/NWT result visualization. See [historical release notes](RELEASE_NOTES_0.9.0-beta.md).
+

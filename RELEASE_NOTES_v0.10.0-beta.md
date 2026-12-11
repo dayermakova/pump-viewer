@@ -16,8 +16,6 @@ Pump Viewer 0.10.0 beta expands the original PMWIN/MODFLOW post-processor into a
 
 ## Reported acceptance
 
-Real mm4 PMWIN/MODFLOW project: 5 × 208 × 209 cells, 180-day simulation, 180 saved states. At TOTIM 180, layer 1 head range 149.21–160.60 m; DRN OUT 507.9385 m³/day; budget discrepancy −0.03%; 13 dry cells. The populated map was observed after approximately 23 seconds on Mac (previously approximately 290 seconds to ready data). The 1.1 GB budget.dat is indexed on demand. These observations are case-specific, not performance guarantees or independent model validation.
-
 | Platform | Passed | Skipped | Failed |
 | --- | ---: | ---: | ---: |
 | Linux, without GIS extras | 735 | 27 | 0 |
@@ -50,3 +48,4 @@ No prebuilt binary, solver or FFmpeg is shipped. Local macOS builds are ad-hoc s
 [Project website](https://dayermakova.github.io/pump-viewer/) · [Source repository](https://github.com/dayermakova/pump-viewer) · [Issues](https://github.com/dayermakova/pump-viewer/issues)
 
 Copyright (c) 2026 Daria Ermakova. Application source under MIT; third-party components under their respective licenses.
+

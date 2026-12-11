@@ -6,16 +6,13 @@ from .service import BudgetProject, period_times, model_budget_units
 
 def load_project(args):
     if args.pmwin:
-        import hashlib
         from pump_viewer.io.pmwin.discret_reader import PmwinDiscretReader
         from pump_viewer.core import TimeUnit
         root=Path(args.pmwin); d=PmwinDiscretReader().read(root/'discret.dat')
         times,deltas=period_times([(p.perlen,p.nstp,p.tsmult) for p in d.stress_periods])
-        mm4=(hashlib.sha256((root/'discret.dat').read_bytes()).hexdigest()=='147e3d29d388b1c08994e7bed90b8ad555f8d0e3f87c22e534e9947388fb69b1'
-             and (root/'bas.dat').is_file() and hashlib.sha256((root/'bas.dat').read_bytes()).hexdigest()=='5d79ceb496105cc8173d651e18aa841ac251c82c8fcda58304b945b26fd4684c')
         unit={0:TimeUnit.UNKNOWN,1:TimeUnit.SECONDS,2:TimeUnit.MINUTES,3:TimeUnit.HOURS,4:TimeUnit.DAYS,5:TimeUnit.YEARS}[d.itmuni]
         length='metres (project convention)' if d.lenuni==0 else ('metres (LENUNI=2)' if d.lenuni==2 else 'unknown')
-        return BudgetProject(root,shape=(d.nlay,d.nrow,d.ncol),times=times,deltas=deltas,time_unit=unit,length_unit=length,mm4=mm4,zones_path=args.budget_zones)
+        return BudgetProject(root,shape=(d.nlay,d.nrow,d.ncol),times=times,deltas=deltas,time_unit=unit,length_unit=length,zones_path=args.budget_zones)
     from pump_viewer.io.modflow.mf6_adapter import simulation_namefile, MF6Adapter
     nam = simulation_namefile(args.modflow)
     if nam is not None and nam.is_file():

@@ -25,8 +25,7 @@ In an open flow window choose **Analysis → Drawdown reference…**. Select one
 - First saved state (relative change only).
 - Starting heads (STRT from BAS/BAS6 or IC, only by explicit selection).
 - A saved state in a declared steady stress period, if available. The file's
-  steady declaration is not proof of natural conditions. For the verified mm4
-  project the conflicting SS flag is not offered as a steady reference.
+  steady declaration is not proof of natural conditions.
 - Any exact saved TOTIM (the frame index, period and step are shown).
 - An external NPZ `natural_heads` or single-state HEAD file. The user must verify
   correspondence of the external grid and physical interpretation.

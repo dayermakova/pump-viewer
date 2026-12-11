@@ -1,7 +1,5 @@
 # Pump Viewer 1.0.0 — macOS release runbook (FIX2)
 
-**Local release preparation only. No push, tag or publication in these commands.** Apply over clean commit `eaa6e41` (FIX1). The old application, mm4, earlier output folders, and the original QtCore experiment remain read-only. No dependency changes, no full pytest, no second PyInstaller build or QtCore compilation are required for the exact existing FIX1 candidate.
-
 ## 0. What FIX2 changes
 
 The UUID of the console executable is not the UUID of its unmodified bootloader. PyInstaller 6.16.0 `update_exe_identifier` computes the first 16 bytes of SHA-1 over the complete embedded PKG (including TOC and cookie), followed by the raw original arm64 bootloader UUID. See the upstream implementation at https://github.com/pyinstaller/pyinstaller/blob/v6.16.0/PyInstaller/utils/osx.py . The audited installed console `run` is validated against its original RECORD (SHA-256 and size). Its UUID is `624D815B-97B5-35EF-B89C-A65D4F0031F8`. The old executable must reproduce `7C24E532-BB4E-6B9E-210D-9B650D80A5B4`; the exact FIX1 candidate must reproduce `A0057009-4415-759A-3067-E80D54E4ED97`. All 16 bytes are verified, without RFC UUID bit masking. The complete native prefix must be byte-identical after normalization of only LC_UUID, the extended __LINKEDIT filesize/vmsize, LC_SYMTAB strsize and LC_CODE_SIGNATURE offset/size. These ranges are validated; all code, other load commands (including dylib timestamps), section contents, symbols and padding before the PKG are still compared. Archive code comparison is unchanged. For re-signing after approval, the complete PKG and UUID must remain identical, in addition to the native prefix. Only validated signature fields may differ. ZIP timestamps and ad-hoc resource seals remain distinct from reviewed executable content.
@@ -14,7 +12,7 @@ FIX2 changes only `scripts/release_100.py` and this runbook. The candidate built
 
 ```bash
 cd "$(git rev-parse --show-toplevel)"
-PY="$HOME/PumpViewer-build/pv010/source/.venv/bin/python"
+PY="${PYTHON:-python}"
 D="$HOME/Downloads"
 git log -3 --oneline
 git status --short
@@ -46,34 +44,11 @@ cat "$C/candidate.json"
 /usr/bin/codesign --verify --deep --strict "$NEWAPP"
 ```
 
-Expected 1.0.0 and the full fingerprint listed above. FIX1 already passed the budget PNG and CSV export on mm4 TOTIM 180 (in 4602.8013, out 4603.9922, DRAINS out 507.9385, discrepancy -0.03%). Do not repeat the build or the exports unless you specifically want to. Preserve all earlier output folders.
-
 ## 3. Complete technical LIC-02 review after the ongoing QtCore test passes
 
 The following paths correspond to the earlier steps. Run this in the same Git checkout and same shell (or set PY, D, C and NEWAPP again). No previous stage will be overwritten.
 
-```bash
-E="$D/LIC02-rel10a-evidence.zip"
-OLDAPP="$HOME/PumpViewer-build/rel10a/dist/PumpViewer.app"
-S="$D/lic02-rel10a-public-sources"
-D2="$D/lic02-rel10a-reconciled"
-LAB="$D/lic02-qtcore-rel10a"
-PROJECT="$HOME/PumpViewer-build/mm4-final-check"
-T="$D/lic02-100-technical-fix2"
-"$PY" -B scripts/release_100.py technical-review \
-  --evidence "$E" --extra "$D/LIC02-rel10a-extra.zip" \
-  --source-review "$D/LIC02-rel10a-source-review.zip" \
-  --wheel-review "$D/LIC02-rel10a-wheel-review.zip" --sources "$S" \
-  --pyobjc-source "$D/pyobjc_core-13.1.tar.gz" \
-  --stage "$D2/stage" --stage-sums "$D2/STAGE_SHA256SUMS.txt" \
-  --original "$OLDAPP" --candidate "$NEWAPP" \
-  --qtcore-review "$LAB/qtcore-review.zip" --replacement "$LAB/QtCore-normalized" \
-  --project "$PROJECT" --out "$T"
-```
-
 Use the new technical output directory shown above; the failed directory must not be deleted or reused. The script validates the original evidence archive, exact original app, reconciled stage checksums, ownership of all 585 native components and 811 prior unmatched TOC entries, mapping to original notices (independently regenerates and compares every notice hash from the same verified archives and PyObjC sdist), anonymous source access and historical checksums, wheel evidence and QtCore result/logs/actual normalized binary. It compares all third-party bundle payload paths, code and data with the new candidate; native signature-only changes are allowed only after stripping signatures **on temporary copies** and comparing identical bytes. It compares executable archive membership and runtime options, bootstrap code, PYZ bytecode, the complete normalized native prefix, the exact PyInstaller UUID derivation, and non-version plist keys. Stdlib archive metadata can differ but all actual members must match. Only the two explicitly allowed first-party modules may change: `pump_viewer` (version) and `pump_viewer.analysis.particles` (import order). Both old and new frozen bodies must match their respective source snapshots; no module is silently skipped. It fails if the new candidate differs materially. Do not override that failure or mark the stage approved: send the mismatch so that we can review the new component.
-
-The already built source-modified QtCore is then used on a separate copy of the exact 1.0.0 app, without recompilation. Confirm Head, Drawdown, 3D and PNG export (outside mm4), close normally, enter `YES` only if all four worked. The marker, dyld path, signature, original unchanged and different replacement hash must be confirmed by the script.
 
 ### Technical reviewer confirmations (not Daria's owner approval)
 
@@ -129,3 +104,4 @@ Produces `PumpViewer-1.0.0-macos-arm64.dmg`, `image-root/PumpViewer.app`, `build
 ```
 
 The release script requires the earlier evidence files with their previously verified SHA-256. It is not a general-purpose automatic licence clearance tool for other builds. The FIX2 native parser, candidate reuse rule and approval/package control flow are exercised on synthetic data; actual Mac PKG UUID validation, final replacement GUI and actual final DMG signing/mount are not yet confirmed. The existing FIX1 application has already passed the operator's source/version and budget export checks. The historical 0.10.x acceptance numbers remain historical. If any stage stops, preserve the original outputs and send the actual traceback/logs; do not edit the flags manually. Keep the experimental library and technical evidence private, retain source/build materials and review the exact final DMG before publication.
+

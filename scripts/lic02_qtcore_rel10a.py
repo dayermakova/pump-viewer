@@ -53,7 +53,7 @@ def main():
     if unexpected: raise RuntimeError(f'New non-system dependencies: {unexpected}')
     result=lab/'replacement'; run(['/bin/bash',ROOT/'build/lgpl_replacement_test.sh',app,replacement,result],logs/'replacement.log')
     copy=result/'PumpViewer-replacement.app'; exe=copy/'Contents/MacOS/PumpViewer'; env=dict(os.environ,PV_LGPL_TEST_MARKER='1',DYLD_PRINT_LIBRARIES='1',QT_QPA_PLATFORM='cocoa')
-    print('Modified copy: open mm4, verify Head/Drawdown/3D, export PNG outside model, then close normally.',flush=True)
+    print('Modified copy: open external-project, verify Head/Drawdown/3D, export PNG outside model, then close normally.',flush=True)
     with (logs/'gui.log').open('wb') as stream:
         rc=subprocess.run([str(exe),'--pmwin',str(project)],env=env,stdout=stream,stderr=subprocess.STDOUT).returncode
     text=(logs/'gui.log').read_text(errors='replace'); target=copy/'Contents/Frameworks/PySide6/Qt/lib/QtCore.framework/Versions/A/QtCore'

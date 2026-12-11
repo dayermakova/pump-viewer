@@ -207,7 +207,7 @@ class AnimationPanel(QWidget):
 
     def open_export(self):
         """Stage 8: deterministic off-screen export in a separate worker process."""
-        if self.window.pump is None:
+        if self.window.pump is None or getattr(self.window, "_vtk_export_dialog", None) is not None:
             return None
         from .animation_export_dialog import AnimationExportDialog
         if self.export_dialog is None:

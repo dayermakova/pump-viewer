@@ -49,23 +49,6 @@ instead of `pump-viewer` with the same subcommand.
 
 ## Inputs
 
-- MF6: `--modflow path/to/mfsim.nam`. Readable heads, OC CBC and matching DIS GRB
-  from the same run are required. Default binary grid path is DIS filename +
-  `.grb`; use `--grb PATH` for a non-default name. Geometry and active mask are
-  checked, but matching dimensions/geometry alone cannot prove run provenance.
-- MF2005/NWT: `--modflow path/to/model.nam`, using the existing adapter and one
-  supported CBC. PMWIN: `--pmwin path/to/project` (existing dataset reader).
-  Classic support is limited to basic source/sink terms and face-flow arrays;
-  it is verified locally on the existing synthetic PMWIN CBC fixture, not an
-  actual MODFLOW-2005 solver run or a real MM4 dataset.
-- Zone input `.npy` integer array with exact `(nlay,nrow,ncol)` shape, or `.csv`
-  with header `layer,row,column,zone` and exactly one row for every cell.
-  CSV indices are 1-based; positive integers label zones. Zone 0 is unassigned
-  active domain; inactive and MF6 pass-through cells must have ID 0.
-  Existing supported text zone arrays are also accepted.
-- `--totim` is a saved CBC time in model time units. Omit only for a single-step
-  CBC. No temporal interpolation. This is a rate budget, not cumulative volume.
-
 Example CSV for the analytic benchmark:
 
 ```csv
@@ -117,3 +100,4 @@ within 1e-5 model rate units. The classic synthetic PMWIN fixture verifies a
 Python 3.13.5, NumPy 2.3.5: 107 passed, 26 skipped for budget/modflow/MF6.
 New budget tests: 15 passed, 2 skipped (FloPy/mf6 unavailable). Qt GUI and solver
 checks were not run locally. Local implementation is not declared fully accepted.
+

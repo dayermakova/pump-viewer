@@ -43,7 +43,7 @@ def test_content_audit(tmp_path):
     (tmp_path / "ok" / "lib").mkdir(parents=True); (tmp_path / "ok" / "lib" / "a.dll").write_bytes(b"x")
     (tmp_path / "ok" / "certifi").mkdir(); (tmp_path / "ok" / "certifi" / "cacert.pem").write_bytes(b"x")
     assert rc_tools.audit_tree(tmp_path / "ok") == []                  # public CA bundle allowed
-    for bad in ("mm4/heads.dat", "x/ref-12345.blend", "m.rar", "v/clip.mp4", ".venv/x", "k/id_rsa", "c.pem"):
+    for bad in ("synthetic/heads.dat", "x/private-model.blend", "m.rar", "v/clip.mp4", ".venv/x", "k/id_rsa", "c.pem"):
         p = tmp_path / "bad" / bad; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b"x")
     reasons = {b["path"]: b["reason"] for b in rc_tools.audit_tree(tmp_path / "bad")}
     assert "m.rar" in reasons and "v/clip.mp4" in reasons and "c.pem" in reasons and "k/id_rsa" in reasons

@@ -62,10 +62,6 @@ def _advance(a,b,x,t):
 
 
 def saturated_layers(dataset):
-    # Only L1 is documented unconfined in mm4; do not reuse the H-specific
-    # suspicious-head policy for L4 as if it were a physical layer type.
-    if dataset.metadata.source_format=='pmwin-mm4' and dataset.grid.nlay==5:
-        return (0,)
     text=dataset.metadata.geometry_provenance.get('layer_type','')
     match=re.fullmatch(r'(BCF6?|LPF|UPW)\.(LAYCON|LAYTYP)=\[([\d,\s+-]+)\]',text)
     if not match: return ()

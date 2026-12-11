@@ -144,6 +144,7 @@ def test_adapter_uses_oc_and_maps_idomain(tmp_path, monkeypatch):
     try:
         assert ds.metadata.source_format=='mf6'
         assert ds.boundaries.ibound[0,0].tolist()==[1,0,0]
+        assert ds.metadata.idomain[0,0].tolist()==[1,0,-1]  # preserve raw MF6 domain for VTK
         assert ds.transform.rotation_deg==15.
         assert len(ds.heads.time_axis)==2
         assert ds.get_heads(1)[1,1,2]==4.

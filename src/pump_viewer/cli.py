@@ -110,6 +110,9 @@ def _batch_section(args, contour_step, *, dataset=None):
 
 def main(argv=None):
     actual = list(sys.argv[1:] if argv is None else argv)
+    if actual and actual[0] == "vtk-export":
+        from .vtk_cli import main as vtk_main
+        return vtk_main(actual[1:])
     if actual and actual[0] == "release-smoke":
         from .release_smoke import main as smoke_main
         return smoke_main(actual[1:])
@@ -143,7 +146,7 @@ def main(argv=None):
     if actual and actual[0] == "compare":
         from .comparison_cli import main as compare_main
         return compare_main(actual[1:])
-    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: compare, calibrate, zonebudget, disv, modpath, benchmark, contours, gis-export, report, run, diagnose, release-smoke (each supports --help).")
+    parser = argparse.ArgumentParser(prog='pump-viewer', epilog="Subcommands: vtk-export, compare, calibrate, zonebudget, disv, modpath, benchmark, contours, gis-export, report, run, diagnose, release-smoke (each supports --help).")
     parser.add_argument('--version', action='version', version=f'%(prog)s {__display_version__}')
     parser.add_argument('--pmwin', help='PMWIN project directory')
     parser.add_argument('--modflow', help='MF2005/NWT or MF6 GWF/DIS: .nam, mfsim.nam or directory')

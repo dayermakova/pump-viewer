@@ -11,7 +11,6 @@ from pump_viewer.analysis.particles import ParticleTracker, ParticleSeed, _path_
 from tests.analysis.test_particles_j import model
 
 SHAPE = (2, 3, 4)          # nrow != ncol
-MM4 = os.environ.get('PMWIN_MM4_DIR')
 
 
 def _write_layers(path, layers):
@@ -143,16 +142,3 @@ def test_batch_resolver_with_invalid_cells_marks_default():
     assert 'Assumed default' in label
 
 
-@pytest.mark.skipif(not MM4, reason='real mm4 project not configured')
-def test_mm4_has_no_porosity_file_and_uses_default():
-    from pump_viewer.io.pmwin.adapter import load_pmwin_project
-    names = [n.lower() for n in os.listdir(MM4)]
-    assert not any(n.endswith('.por') or 'porosity' in n for n in names)
-    from pump_viewer.ui.particle_batch import resolve_porosity
-    pump = load_pmwin_project(MM4)
-    try:
-        assert pump.metadata.effective_porosity is None
-        assert pump.metadata.porosity_source == 'No effective-porosity file found'
-        assert resolve_porosity(pump) == (0.25, 'assumed default; no readable project porosity found')
-    finally:
-        pump.heads.close()

@@ -89,6 +89,10 @@ class LegacyModflowAdapter:
         if info.variant == 'pmwin':
             raise LegacyModflowError(f'{info.path}: PMWIN project without DIS; use --pmwin <directory>')
         files = _check_inputs(info)
+        from pump_viewer.core.source_identity import snapshot, assert_unchanged
+        optional_outputs = {(info.path.parent/e.filename).resolve() for e in info.entries
+                            if e.kind == 'LIST' or (e.kind == 'DATA(BINARY)' and Path(e.filename).suffix.lower() in ('.cbc','.bud','.cbb','.ddn'))}
+        original = snapshot(p for p in files if p not in optional_outputs)
         try:
             import flopy
         except ImportError as exc:
@@ -127,7 +131,14 @@ class LegacyModflowAdapter:
             if source.time_axis.points[-1].totim > sum(np.asarray(dis.perlen.array).ravel()) + 1e-5:
                 raise LegacyModflowError(f'{head_path}: TOTIM outside DIS bounds')
             files.append(head_path)
-            return FloPyDatasetConverter().convert(model, info, source, list(dict.fromkeys(files)))
+            dataset = FloPyDatasetConverter().convert(model, info, source, list(dict.fromkeys(files)))
+            if str(head_path.absolute()) not in original:
+                original.update(snapshot((head_path,)))
+            assert_unchanged(original)
+            source.assert_source_identity()
+            dataset.metadata.vtk_source_identity = original
+            dataset.metadata.vtk_dependencies_complete = False  # classic external directives may be nested
+            return dataset
         except BaseException:
             source.close()
             raise

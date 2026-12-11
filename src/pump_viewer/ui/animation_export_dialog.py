@@ -226,6 +226,8 @@ class AnimationExportDialog(QDialog):
         return src
 
     def start_export(self):
+        if getattr(self.window, "_vtk_export_dialog", None) is not None:
+            return
         if self.update_info():
             return
         try:

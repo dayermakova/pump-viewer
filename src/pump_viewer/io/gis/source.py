@@ -59,7 +59,8 @@ def settings(path):
 def _plane(ds, index, layer):
     from pump_viewer.analysis import HeadValidity
     raw=np.ma.asarray(ds.get_layer_heads(index,layer))
-    validity=HeadValidity.classify(raw[None],ds.boundaries.ibound[layer:layer+1],hdry=ds.metadata.hdry,hnoflo=ds.metadata.hnoflo)
+    validity=HeadValidity.classify(raw[None],ds.boundaries.ibound[layer:layer+1],hdry=ds.metadata.hdry,hnoflo=ds.metadata.hnoflo,
+        screen_extreme_heads=(getattr(ds.metadata, 'quantity', None) or 'head') == 'head')
     return np.ma.array(np.ma.getdata(raw),mask=~validity.valid[0]|np.ma.getmaskarray(raw))
 
 

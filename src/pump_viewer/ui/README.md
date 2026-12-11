@@ -1,6 +1,5 @@
 # Pump Viewer — Gate 2 / module E
 
-Run `pip install -e '.[test]'`, then `pump-viewer --pmwin /path/to/mm4 [--baseline /path/to/natural2-heads.npz]` or `python -m pump_viewer`. `python -m pump_viewer --pmwin ...` is supported. Without arguments a blank main window opens and can open a project.
 
 Baseline is optional; without one, **head** mode is available and **Δh is disabled**. NPZ must contain a numeric `natural_heads` 3D array shaped `(nlay,nrow,ncol)` (or `(1,nlay,nrow,ncol)`). A binary baseline is accepted only if the standard MODFLOW HEAD reader recognizes exactly one complete stored frame. The user is asserting that this single frame is their steady background; the application cannot independently prove it represents natural conditions. It is **never** inferred from BAS/`STRT`. Time-varying binary baselines require an explicit frame correspondence and are rejected in E. The initial pumping source uses the PMWIN adapter's discovery (`heads.dat` preferred, then `last_heads.bin`).
 
@@ -10,8 +9,8 @@ Map cell colors and selections correspond to MODFLOW row 0 at the north edge; 3D
 
 Export map or block PNG through the toolbar. A screenshot gets a metadata banner, the scene's VTK scalar legend and, for the map, a physical scale bar and north indicator. A `*.png.json` file beside the PNG records exact TOTIM, mode, layer, color limits and source-file provenance. Images represent the **displayed** frame, not an in-flight slider request. No drawing or read/write changes are made to PMWIN model input files.
 
-Offscreen smoke/tests (on a machine with Qt + VTK graphical support): `QT_QPA_PLATFORM=offscreen PYVISTA_OFF_SCREEN=true pytest -q tests/ui`. Real acceptance: `PMWIN_MM4_DIR=/path/to/mm4 PUMP_VIEWER_BASELINE=/path/to/natural2-heads.npz pytest -q tests/integration/test_mm4_e_real.py`.
 
-## Current verification limit
+## Testing
 
-The distribution was syntax-checked and the non-GUI suite was exercised in a container **without PySide6, PyVista or pytest-qt**. Rendering, Qt signals, picking and screenshots have **not been runtime-validated** on macOS/Windows in this container. No FPS or memory-stability claim is made. The baseline integration test skips when mm4 files are absent; it does not substitute synthetic data for real-file acceptance.
+Run the native GUI tests and the structured VTK acceptance described in the root VTK_CORE.md. Keep private model inputs and results outside the checkout.
+

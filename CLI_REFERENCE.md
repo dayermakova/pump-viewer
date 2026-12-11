@@ -323,3 +323,7 @@ pump-viewer run --gui
 ```
 
 The run parent must be outside the model source directory. Use `--open` only when a graphical session is available. See `MF6_MVP_14.md` for supported inputs, diagnostics and error statuses.
+
+## Structured VTK export
+
+`pump-viewer vtk-export --pmwin /path/to/project --output /path/to/new-export` writes stored heads to VTU/PVD. For options and scientific limitations see [VTK Core](VTK_CORE.md). Output is not anonymized.

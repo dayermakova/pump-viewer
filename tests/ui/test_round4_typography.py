@@ -1,6 +1,6 @@
 """Round-4 regression checks for typography and scalar legend.
 
-Qt widgets require pytest-qt on the host; these tests do not need mm4 files.
+Qt widgets require pytest-qt on the host; these tests do not need synthetic files.
 """
 from types import SimpleNamespace
 from pump_viewer.ui.main_window import MainWindow
@@ -60,9 +60,9 @@ def test_round4_scale_caption_russian(qtbot):
 def test_round4_model_name_from_namefile(qtbot, tmp_path):
     win = MainWindow()
     qtbot.addWidget(win)
-    (tmp_path / 'mm4.nam').write_text('')
+    (tmp_path / 'synthetic.nam').write_text('')
     (tmp_path / 'discret.dat').write_text('')
     win.pump = SimpleNamespace(metadata=SimpleNamespace(name='data', source_files=(str(tmp_path / 'discret.dat'),)))
-    assert win._model_display_name() == 'mm4'
+    assert win._model_display_name() == 'synthetic'
     win.pump = None  # closeEvent only closes actual ModelDataset
     win.close()

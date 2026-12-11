@@ -11,7 +11,7 @@ def load(path):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('work',type=Path); p.add_argument('--real',action='store_true'); p.add_argument('--mm4',action='store_true'); a=p.parse_args(); w=a.work
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('work',type=Path); p.add_argument('--real',action='store_true'); a=p.parse_args(); w=a.work
     m=load(w/'pmwin.json'); assert m['shape']==[2,2,3] and m['totim']==12 and m['active']==m['valid']==11 and m['inactive']==1
     assert len(m['budget_steps'])==2 and all(r['inflow']==r['outflow']==10 and r['percent_discrepancy']==0 for r in m['budget_steps'])
     assert m['counts']['dry']==0 and m['markers']['hdry'] is None
@@ -23,12 +23,6 @@ def main():
             assert len(m['budget_steps'])==1 and abs(m['budget_steps'][0]['percent_discrepancy'])<1e-5
         m=load(w/'rerun.json'); assert m['totim']==11 and len(m['budget_steps'])==11
         assert len({(r['kstp'],r['kper']) for r in m['solver']['steps'] if r['metric']=='outer_dvmax'})==11
-    if a.mm4:
-        m=load(w/'mm4.json'); assert m['shape']==[5,208,209] and m['totim']==180
-        assert len(m['budget_steps'])==180
-        last=[r for r in m['budget_steps'] if r['totim']==180]; assert len(last)==1 and last[0]['source']=='listing'
-        assert math.isclose(last[0]['percent_discrepancy'],-.03,abs_tol=.005)
-        print('mm4:',m['counts'],'budget steps:',len(m['budget_steps']),'last discrepancy:',last[0]['percent_discrepancy'])
-    print('PASS: PMWIN known domain balance and cell counts'+('; analytic DIS/DISV and MF6 runner diagnostics' if a.real else '')+('; mm4 180 saved budgets verified' if a.mm4 else ''))
+    print('PASS: PMWIN known domain balance and cell counts'+('; analytic DIS/DISV and MF6 runner diagnostics' if a.real else ''))
 
 if __name__=='__main__': main()

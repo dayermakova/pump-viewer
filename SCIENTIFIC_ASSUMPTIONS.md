@@ -5,12 +5,12 @@ does not solve flow, transport or deformation. Everything below describes how st
 interpreted for display and export.
 
 ## Heads and time
-- Heads are shown exactly as stored (float32/float64), in model length units (mm4: metres).
+- Heads are shown exactly as stored (float32/float64), in model length units.
 - Only saved time steps are displayed; TOTIM is the stored value. Playback never interpolates.
 
 ## Drawdown Δh
 - **Δh = selected reference head − current head**, cell by cell, same layer, in model units. Positive Δh = lowering relative to that reference.
-- In the structured PMWIN GUI the initial relative reference is the first saved head state. It is not assumed to be natural background. The Analysis menu permits explicit selection of STRT (BAS/BAS6/IC), a saved frame in a declared steady period, any exact saved frame, or an external reference file. STRT is never substituted implicitly. A steady input declaration alone does not establish pre-pumping conditions; the verified mm4 conflicting SS flag is not offered as a steady reference.
+- In the structured PMWIN GUI the initial relative reference is the first saved head state. It is not assumed to be natural background. The Analysis menu permits explicit selection of STRT (BAS/BAS6/IC), a saved frame in a declared steady period, any exact saved frame, or an external reference file. STRT is never substituted implicitly. A steady input declaration alone does not establish pre-pumping conditions.
 - An external NPZ `natural_heads` array or a one-frame binary HEAD file must correspond to the same grid and units; external files do not independently certify their physical provenance. CLI drawdown uses an explicit `--baseline`.
 - Pairing of pumping and baseline steps is explicit (steady baseline frame or index-to-index map).
 - No smoothing, clipping or unit conversion is applied to Δh values; colour scales do not change values.
@@ -18,7 +18,7 @@ interpreted for display and export.
 
 ## QC masks
 A cell is excluded from maps, statistics, scales and exports when it is inactive (IBOUND = 0),
-dry (HDRY, e.g. −1e30), no-flow (HNOFLO, e.g. −999.99), non-finite, or missing in either scenario.
+dry (HDRY, e.g. −1e30), no-flow (HNOFLO, e.g. a model-specific sentinel), non-finite, or missing in either scenario.
 Only markers confirmed by the model files are used; values are never guessed from their magnitude.
 The number of masked cells is reported in the cell panel and in export JSON.
 
@@ -38,7 +38,7 @@ manual, robust central percentile. The scope is stated in the colour-bar title a
 - Saturated thickness is used only for layers confirmed convertible; otherwise full cell thickness.
 - HFB barriers are respected (lines never cross a barrier face); drains act as sinks.
 - Travel time = distance / (Darcy flux / effective porosity): scaling porosity from 0.25 to 0.30
-  multiplies travel times by exactly 1.2 (verified on mm4).
+  multiplies travel times by exactly 1.2.
 - Porosity source priority: user override → project porosity file → assumed default 0.25
   (always labelled "Assumed default" when used). Porosity is dimensionless.
 - Animated particles move along these frozen pathlines; *illustrative* speed is visual, *estimated*

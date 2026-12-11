@@ -160,7 +160,8 @@ class SectionService:
         if np.shape(heads) != dataset.grid.shape:
             raise ValueError('Incomplete head frame')
         masks = HeadValidity.classify(heads, dataset.boundaries.ibound,
-                                     hdry=dataset.metadata.hdry, hnoflo=dataset.metadata.hnoflo)
+                                     hdry=dataset.metadata.hdry, hnoflo=dataset.metadata.hnoflo,
+                                     screen_extreme_heads=(getattr(dataset.metadata, 'quantity', None) or 'head') == 'head')
         ix = (slice(None), geometry.rows, geometry.columns)
         raw_valid = masks.valid[ix]
         raw_heads = np.asarray(np.ma.getdata(heads), dtype=float)[ix]

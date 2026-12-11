@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
+from pump_viewer.core.source_identity import snapshot, assert_unchanged, sha256_file
 from pump_viewer.core import ArrayHeadSource, ModelDataset, ModelMetadata, TimeAxis, TimePoint
 from pump_viewer.analysis import BaselineMapping, DrawdownService, HeadValidity
 from pump_viewer.io.pmwin import PmwinAdapter
@@ -73,10 +74,12 @@ def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
         if np.shape(heads) != pumping.grid.shape:
             raise ValueError('Reference dimensions differ from the model grid')
         axis = TimeAxis((point,), axis0.unit)
-        source = ArrayHeadSource(np.asanyarray(heads)[None].copy(), axis)
+        source = ArrayHeadSource(np.ma.asarray(heads, dtype=np.float64).filled(np.nan)[None], axis)
         metadata = ModelMetadata(name=f'{pumping.metadata.name} reference',
             source_format=fmt, length_unit=pumping.metadata.length_unit,
             time_unit=pumping.metadata.time_unit, source_files=pumping.metadata.source_files,
+            vtk_source_identity=pumping.metadata.vtk_source_identity,
+            vtk_dependencies_complete=pumping.metadata.vtk_dependencies_complete,
             geometry_provenance={'head_scenario':'explicit reference; no natural state assumed',
                                  'reference_label':label, 'reference_short':short, 'reference_token':token},
             hdry=pumping.metadata.hdry, hnoflo=pumping.metadata.hnoflo)
@@ -85,7 +88,9 @@ def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
         return base
     if token.startswith('@'):
         raise ValueError('Unknown drawdown reference: '+token)
-    path = Path(path)
+    path = Path(path).absolute()
+    identity = snapshot((path,))
+    digest = sha256_file(path)
     if path.suffix.lower() == '.npz':
         with np.load(path, allow_pickle=False) as archive:
             if 'natural_heads' not in archive.files:
@@ -110,6 +115,7 @@ def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
     metadata = ModelMetadata(name=f'{pumping.metadata.name} external reference',
         source_format='natural-heads-npz' if path.suffix.lower()=='.npz' else 'steady-binary-heads', length_unit=pumping.metadata.length_unit,
         time_unit=pumping.metadata.time_unit, source_files=(str(path),),
+        source_hashes={str(path): digest}, vtk_source_identity=identity, vtk_dependencies_complete=True,
         geometry_provenance={'head_scenario':provenance,
                              'reference_label':f'Reference: external heads {path.name} (user supplied)',
                              'reference_short':f'external {path.name}'},
@@ -118,14 +124,15 @@ def load_baseline(pumping: ModelDataset, path: str | Path) -> ModelDataset:
                             source, metadata)
     try:
         baseline.validate()
+        assert_unchanged(identity)
         return baseline
     except BaseException:
         baseline.close()
         raise
 
 
-def open_scenario(directory: str | Path, baseline_path: str | Path | None = None):
-    pump = PmwinAdapter(directory).load()
+def open_scenario(directory: str | Path, baseline_path: str | Path | None = None, *, hdry=None):
+    pump = PmwinAdapter(directory).load(hdry=hdry)
     base = None
     try:
         base = load_baseline(pump, baseline_path) if baseline_path is not None else None

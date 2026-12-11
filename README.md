@@ -4,17 +4,13 @@ Open-source desktop post-processing and visualization for groundwater models, de
 
 [Project website](https://dayermakova.github.io/pump-viewer/) · [Release 1.0.0](https://github.com/dayermakova/pump-viewer/releases/tag/v1.0.0) · [Download macOS DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) · [Report an issue](https://github.com/dayermakova/pump-viewer/issues) · [Русский README](README.ru.md)
 
-[![Pump Viewer demo: sample MODFLOW model](docs/assets/demo/pump-viewer-1.0.0-demo-poster.jpg)](https://dayermakova.github.io/pump-viewer/#demo)
 
-[Watch the demo (27.6 s, silent)](https://dayermakova.github.io/pump-viewer/#demo) — sample MODFLOW model: evolving drawdown and a 3D flyover.
 
-![Pump Viewer: mm4 head map and 3D model](docs/assets/screenshot-main.png)
 
 Pump Viewer reads calculated PMWIN, supported MODFLOW-2005/NWT and MODFLOW 6 results. It provides visual inspection, engineering analysis and reporting without requiring a new simulation. An optional runner can launch a separately installed, trusted solver in an independent working copy; no solver is bundled.
 
 **Version 1.0.0 · released 5 December 2026.** [Download the macOS arm64 DMG](https://github.com/dayermakova/pump-viewer/releases/download/v1.0.0/PumpViewer-1.0.0-macos-arm64.dmg) (217.7 MB; macOS 26+ on Apple Silicon), or install from source on macOS/Linux. Validate numerical results independently before relying on them for engineering or regulatory decisions.
 
-The screenshot above is from the historical 0.10.x mm4 acceptance run; it illustrates the workflow, not a new screenshot of 1.0.0.
 
 ## Download and install on macOS
 
@@ -42,21 +38,6 @@ The exact application source for the binary is [tag `v1.0.0`](https://github.com
 | Mapping and reporting | Labelled contours, native GeoJSON, optional Shapefile/GeoTIFF and reprojection, PDF reports, PNG exports |
 | Animation and particles | GIF, PNG sequences, MP4 with external FFmpeg, MODPATH 7 output import and sampled travel-time analysis |
 | Large models | Indexed HDS/UCN reads, bounded result caches, on-demand PMWIN CBC indexing, background preparation and display-only 3D LOD |
-
-## Real-model verification
-
-Reported acceptance on mm4 (PMWIN/MODFLOW): 5 × 208 × 209 cells = 217,360 cells; 180 days and 180 saved steps.
-
-| Check | Result |
-| --- | ---: |
-| Layer 1 head at TOTIM 180 | 149.21–160.60 m |
-| DRN OUT | 507.9385 m³/day |
-| Budget discrepancy | −0.03% |
-| Dry cells | 13 |
-| Time to populated map on Mac | ~23 s (previously ~290 s to ready data) |
-| Budget file | 1.1 GB, indexed on demand |
-
-Reported source regression results: Linux without optional GIS libraries **735 passed / 27 skipped / 0 failed**; macOS **711 passed / 51 skipped / 0 failed**. These are historical 0.10.x project acceptance observations, not independent validation or performance guarantees. The mm4 input/result dataset is not included in this documentation package.
 
 ## Install from source (macOS and Linux)
 
@@ -131,3 +112,5 @@ Copyright (c) 2026 Daria Ermakova. Pump Viewer application source is licensed un
 ## Contributing
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and the [1.1 roadmap](roadmap-1.1.md). Use [Issues](https://github.com/dayermakova/pump-viewer/issues) for reproducible defects and feature requests, and [Discussions](https://github.com/dayermakova/pump-viewer/discussions) for questions and proposals.
+
+Structured VTU/PVD export (development source): see [VTK Core](VTK_CORE.md). Exported scientific data are not anonymized.

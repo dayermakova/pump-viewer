@@ -87,7 +87,7 @@ def main():
         stage(name,['bash',f'scripts/run_mvp{n:02}_checks.sh'])
     stage('MVP12-15' + ('' if mf else '-synthetic'),['bash','scripts/run_mvp15_checks.sh']+([a.pmwin.resolve()] if a.pmwin else []))
     if not mf: record('MVP12-15-real-demos','SKIP',reason='mf6 unavailable')
-    if not a.pmwin: record('real-mm4','SKIP',reason='--pmwin not supplied')
+    if not a.pmwin: record('real-external-project','SKIP',reason='--pmwin not supplied')
     stage('GUI-regression',py+['-m','pytest','-q','-rs','tests/ui'])
     stage('GUI-dialogs',cli+['release-smoke','--windows','--output',out/'source-windows'/'smoke.json'])
     fixture=out/'fixture'

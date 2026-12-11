@@ -1,5 +1,5 @@
 """V1 stage 9.3: scientific QC masks, MT3DMS / porosity / deformation backlog, export sources.
-All result files are SYNTHETIC fixtures (not mm4)."""
+All result files are SYNTHETIC fixtures (not synthetic)."""
 import dataclasses
 import json
 from pathlib import Path
@@ -142,11 +142,11 @@ def test_export_sources_and_particle_layers(tmp_path):
     (tmp_path / 'heads.dat').write_bytes(b'0')
     pump = SimpleNamespace(metadata=SimpleNamespace(source_files=(str(tmp_path / 'heads.dat'),)))
     spec = SimpleNamespace(mode='drawdown')
-    src = source_list(pump, None, spec, None, '/data/natural2-heads.npz')
+    src = source_list(pump, None, spec, None, '/data/reference-heads.npz')
     roles = {Path(s['path']).name if s['path'] else None: s['role'] for s in src}
-    assert 'baseline' in roles['natural2-heads.npz']                                  # EXP-02
+    assert 'baseline' in roles['reference-heads.npz']                                  # EXP-02
     assert 'CBC' in roles['budget.dat'] and 'NAM' in roles['m.nam']
     res = SimpleNamespace(metadata={'cbc_path': str(tmp_path / 'budget.dat'), 'porosity_origin': 'assumed default'})
-    src = source_list(pump, None, spec, res, '/data/natural2-heads.npz')
+    src = source_list(pump, None, spec, res, '/data/reference-heads.npz')
     assert any('pathline velocities' in s['role'] for s in src)
     assert any('porosity' in s['role'] for s in src)

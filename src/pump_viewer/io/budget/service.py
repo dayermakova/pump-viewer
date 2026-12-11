@@ -195,7 +195,7 @@ class ZoneBudgetService:
 
 class BudgetProject:
     """Independent budget timeline; optional input errors do not break heads UI."""
-    def __init__(self, directory, *, shape=None, times=None, deltas=None, time_unit=None, length_unit=None, mm4=False, nam=None, zones_path=None, budget_units=None):
+    def __init__(self, directory, *, shape=None, times=None, deltas=None, time_unit=None, length_unit=None, nam=None, zones_path=None, budget_units=None):
         self.directory=Path(directory); self.shape=shape; self.time_unit=time_unit; self.length_unit=length_unit
         self.errors=[]; self.listing=None; self.cbc=None; self.service=None; self.zone_source=None; self.zones=None
         self.times=dict(times or {}); self.deltas=dict(deltas or {})
@@ -236,9 +236,6 @@ class BudgetProject:
                 if shape is None: raise BudgetFormatError('Unknown grid shape')
                 self.zones=read_zones(zone_path,shape); self.zone_source=str(zone_path)
             except (OSError,BudgetFormatError,ValueError) as exc: self.errors.append(f'Zones: {exc}')
-        elif (mm4 or ('mm4.nam' in paths and shape==(5,208,209))) and shape and shape[0]==5:
-            self.zones=np.zeros(shape,np.int32); self.zones[0]=1; self.zones[2]=2
-            self.zone_source='mm4: zone 1 = L1; zone 2 = L3 (brief rule)'
         if self.cbc: self.service=ZoneBudgetService(self.cbc,self.zones,deltas=self.deltas)
         self._listing={r.key:r for r in self.listing.records} if self.listing else {}
         self.keys=tuple(sorted(set(self._listing)|set(self.cbc.keys if self.cbc else ()),key=lambda k:(k[1],k[0])))
@@ -305,4 +302,4 @@ class BudgetProject:
             times,deltas=period_times([(p.perlen,p.nstp,p.tsmult) for p in d.stress_periods])
         elif getattr(md,'budget_periods',None): times,deltas=period_times(md.budget_periods)
         times.update({(p.kstp,p.kper):p.totim for p in dataset.heads.time_axis.points})
-        return cls(root,shape=dataset.grid.shape,times=times,deltas=deltas,time_unit=md.time_unit,length_unit=md.length_unit,mm4=md.source_format=='pmwin-mm4',nam=nam,zones_path=zones_path,budget_units=getattr(md,'budget_units',None))
+        return cls(root,shape=dataset.grid.shape,times=times,deltas=deltas,time_unit=md.time_unit,length_unit=md.length_unit,nam=nam,zones_path=zones_path,budget_units=getattr(md,'budget_units',None))

@@ -91,3 +91,17 @@ data_private/
 /tests/test_stage9l_reconcile.py
 /tests/test_stage9m_review.py
 /tests/test_stage9n_qtcore_resume.py
+
+# Scientific export artifacts (keep local)
+*.vtu
+*.pvtu
+*.pvd
+*.vtkhdf
+*.partial-*/
+vtk_exports/
+export-summary.json
+acceptance.local.json
+heads.dat
+last_heads.bin
+budget.dat
+*.local.json

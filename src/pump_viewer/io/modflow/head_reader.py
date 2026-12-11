@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from pump_viewer.core import HeadDataSource, TimeAxis, TimeUnit
 from .binary_probe import BinaryHeadProbe, BinaryHeadError, ProbeResult
+from pump_viewer.core.source_identity import signature
 from .head_index import HeadRecordIndex, IncompleteFrameError
 
 
@@ -27,7 +28,8 @@ class ModflowBinaryHeadSource:
                  strict: bool = True, cache_bytes: int | None = None):
         if not isinstance(time_unit, TimeUnit):
             raise ValueError('time_unit must be a core TimeUnit')
-        self.path = Path(path)
+        self.path = Path(path).absolute()
+        self._identity = signature(self.path.stat())
         result = BinaryHeadProbe(expected_text=expected_text, expected_nlay=nlay,
                                  expected_nrow=nrow, expected_ncol=ncol).probe(self.path)
         self.index = HeadRecordIndex(result, nlay=nlay)
@@ -39,6 +41,16 @@ class ModflowBinaryHeadSource:
         self.disk_bytes = 0
         # Keep an open handle, map only individual payloads.
         self._file = self.path.open('rb')
+        try:
+            self.assert_source_identity()
+        except BaseException:
+            self._file.close()
+            raise
+
+    def assert_source_identity(self):
+        with self._lock:
+            if self._file.closed or signature(os.fstat(self._file.fileno())) != self._identity or signature(self.path.stat()) != self._identity:
+                raise BinaryHeadError('HEAD source changed; reopen the model.')
 
     @property
     def time_axis(self) -> TimeAxis:

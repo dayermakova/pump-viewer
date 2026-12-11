@@ -30,8 +30,6 @@ bash scripts/run_mvp16_checks.sh --require-mf6 --require-mp7 \
   --output "$(mktemp -d)/acceptance"
 ```
 
-For GIS and the unchanged mm4 fixture:
-
 ```sh
 PV_MVP12_REQUIRE_GIS=1 PV_MVP12_RSS=1 \
   bash scripts/run_mvp16_checks.sh --require-mf6 --require-mp7 \
@@ -64,3 +62,4 @@ QT_QPA_PLATFORM=cocoa /bin/bash scripts/run_mvp16_checks.sh \
 ```
 
 Expected exit 0, `source-policy` SKIP with explicit reason in this non-Git copy, frozen-app PASS, all 13 window smoke checks PASS, arm64/ad-hoc. No publication. No modification of installed app. No additional pytest cases: four previously excluded tests are now collected, and existing tests gain regression assertions. Full Mac/OpenGL and real-solver results must still be verified on the target stack.
+

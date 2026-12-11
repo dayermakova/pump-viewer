@@ -38,8 +38,6 @@ Acceptance: Every applicable export identifies its selected reference, saved TOT
 
 Labels: science,help wanted
 
-Add analytically checkable transient head and budget cases without private mm4 data.
-
 Acceptance: Fixtures document assumptions, tolerances, units and independent expected results; regressions fail on incorrect sign or reference.
 
 ## PV11-06: Profile large-model interaction and memory
@@ -65,3 +63,4 @@ Labels: science,help wanted
 Inventory unsupported or partially supported DISV/GWT cases before implementing extensions.
 
 Acceptance: Provide reproducible cases, explicit limits and independent comparison targets; no unsupported format silently accepted.
+

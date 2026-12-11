@@ -1,16 +1,16 @@
 """PMWIN 7 observation files (``<model>.<kind>_observation``).
 
-Layout confirmed on mm4 (all four files, 225 782 bytes, byte-identical):
+Supported binary layout:
 
 * header, 62 bytes: ASCII ``PMWIN7000_OBSERVATION_FILE`` (26 bytes), int32
   number of point records at offset 26; the remaining header bytes are kept
   raw in ``metadata['header_hex']`` (meaning not confirmed).
 * point record, 1254 bytes: name (12 bytes, latin-1, space padded); int16 at
-  12 (always -1 on mm4, meaning unconfirmed); float32 X, Y at 14, 18 (PMWIN
+  12 (meaning unconfirmed); float32 X, Y at 14, 18 (PMWIN
   world metres, same frame as the ``.grd`` origin); float32 layer
   proportions from offset 22, one per model layer; RGB display colour at
   1230..1232. Bytes after the layer proportions up to 1230 are the
-  observation-value area: on mm4 they are all zero. Non-zero bytes there are
+  observation-value area: non-zero bytes there are
   NOT decoded (format unconfirmed); a warning is issued and ``observed``
   stays empty rather than guessed.
 
