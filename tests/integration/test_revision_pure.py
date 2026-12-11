@@ -32,3 +32,29 @@ def test_mask_aware_contours():
     mask=np.ones((3,3),dtype=bool)
     mask[:,1]=False
     assert list(contour_segments(ds,values,mask))==[]
+
+
+def test_unknown_hdry_main_window_bundle_scale_and_contours():
+    from pump_viewer.ui.model import compute_bundle
+    from pump_viewer.ui.head_scale import scan_head_ranges
+    from pump_viewer.ui.contours import contour_segments
+    from pump_viewer.qc import field_validity
+    from pump_viewer.analysis import BaselineMapping
+    ds = synthetic()
+    h = np.array([[[-1e30, 12., 14.], [10., 12., 14.], [10., 12., 14.]]])
+    h2 = h.copy(); h2[0,0,0] = 1e30
+    ds.heads = ArrayHeadSource(np.stack([h, h2]), ds.heads.time_axis)
+    base = synthetic(); base.heads = ArrayHeadSource(np.stack([np.full_like(h, 15.)]*2), base.heads.time_axis)
+    bundle = compute_bundle(ds, base, BaselineMapping(steady_baseline_index=0), 0, 1, 1)
+    assert scan_head_ranges(ds) == ((10.,14.),)
+    assert not bundle.valid_mask[0,0,0]
+    assert bundle.drawdown.mask[0,0,0]
+    assert bundle.drawdown.min() == 1. and bundle.drawdown.max() == 5.
+    q = field_validity(ds, bundle.heads)
+    assert q.missing[0,0,0] and not q.dry[0,0,0]
+    levels = list(contour_segments(ds, bundle.heads[0], bundle.valid_mask[0]))
+    assert [level for level, _ in levels] == [11., 12., 13.]
+    assert all(np.isfinite(segments).all() for _, segments in levels)
+    # The shared display pipeline must not reinterpret concentration as head.
+    ds.metadata.quantity = 'concentration'
+    assert field_validity(ds, h).valid.all()

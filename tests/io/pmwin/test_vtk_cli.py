@@ -49,3 +49,36 @@ def test_bad_options_rejected_before_loading(tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as exc:
             vtk_cli.main(['--pmwin','missing','--output',str(tmp_path/'output'),*options])
         assert exc.value.code==2
+
+
+@pytest.mark.parametrize('explicit',[False,True])
+def test_pmwin_unknown_hdry_safety(small,tmp_path,monkeypatch,explicit):
+    from pump_viewer.vtk_cli import main
+    from pump_viewer.ui.model import open_scenario
+    monkeypatch.delenv('PV_PMWIN_PROFILE',raising=False)
+    # Real binary Float32 HEAD: overwrite one active cell, leave file format intact.
+    path = small/'last_heads.bin'
+    with path.open('r+b') as f:
+        f.seek(44+4); f.write(np.float32(-1e30).astype('<f4').tobytes())
+    baseline = tmp_path/'reference.npz'
+    np.savez(baseline, natural_heads=np.full((2,2,3),20.,dtype=np.float32))
+    output = tmp_path/'export'
+    args = ['--pmwin',str(small),'--baseline',str(baseline),'--output',str(output)]
+    if explicit: args.append('--hdry=-1e30')
+    assert main(args) == 0
+    meta = json.loads((output/'metadata.json').read_text())
+    assert meta['hdry'] == (-1e30 if explicit else None)
+    reader = vtkXMLUnstructuredGridReader(); reader.SetFileName(str(output/'frames/model_000000.vtu')); reader.Update()
+    cd = reader.GetOutput().GetCellData()
+    def a(name): return vtk_to_numpy(cd.GetArray(name))
+    assert a('head_valid')[1] == a('drawdown_valid')[1] == 0
+    assert a('dry')[1] == int(explicit)
+    assert a('missing')[1] == int(not explicit)
+    assert np.isnan(a('head')[1]) and np.isnan(a('drawdown')[1])
+    assert np.nanmax(np.abs(a('drawdown'))) < 100.
+    # Check via separate CLI invocation with same independently supplied marker.
+    root = Path(__file__).resolve().parents[3]
+    cmd = [sys.executable,str(root/'scripts/check_vtk_acceptance.py'),'--pmwin',str(small),'--baseline',str(baseline),'--pvd',str(output/'model.pvd')]
+    if explicit: cmd.append('--hdry=-1e30')
+    proc = subprocess.run(cmd,env=dict(os.environ,PYTHONPATH=str(root/'src')),capture_output=True,text=True,timeout=60)
+    assert proc.returncode == 0, proc.stdout+proc.stderr

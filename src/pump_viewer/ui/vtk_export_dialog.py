@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
     QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from pump_viewer.export.vtk_spec import (VTKExportSpec, VTKTimeSelection,
-    estimate_export_size, estimate_peak_ram, require_structured_heads, resolve_export_times, validate_export_spec)
+    estimate_export_size, estimate_peak_ram, require_structured_heads, resolve_export_times, validate_export_spec, validate_hdry)
 from .model import reference_label
 from .vtk_export_worker import VTKExportWorker
 
@@ -54,6 +54,11 @@ class VTKExportDialog(QDialog):
                            'No reference selected. Choose Analysis → Drawdown reference… to enable drawdown.')
         reference.setWordWrap(True); reference.setTextFormat(Qt.TextFormat.PlainText)
         form.addRow('Reference', reference)
+        self.hdry = QLineEdit()
+        self.hdry.setObjectName('vtk_hdry')
+        self.hdry.setPlaceholderText('Use model marker' if dataset.metadata.hdry is not None else 'Unknown — exclude extreme heads')
+        self.hdry.setToolTip('Optional, independently confirmed finite solver marker. Applies to this export and its reference only; blank uses model metadata.')
+        form.addRow('HDRY override (optional)', self.hdry)
         self.range_mode = QComboBox()
         self.range_mode.addItem('All saved states', 'all')
         self.range_mode.addItem('Current displayed state', 'current')
@@ -94,6 +99,7 @@ class VTKExportDialog(QDialog):
         self.close_button = QPushButton('Close'); self.close_button.clicked.connect(self.reject); buttons.addWidget(self.close_button)
         for widget in (self.range_mode, self.start, self.end, self.encoding, self.compression):
             widget.currentIndexChanged.connect(self._update_options)
+        self.hdry.textChanged.connect(self._update_options)
         self.stride.valueChanged.connect(self._update_options)
         self.layers.itemSelectionChanged.connect(self._update_options)
         self.head.toggled.connect(self._update_options); self.drawdown.toggled.connect(self._update_options)
@@ -124,7 +130,12 @@ class VTKExportDialog(QDialog):
         layers = tuple(i+1 for i in range(self.layers.count()) if self.layers.item(i).isSelected())
         encoding = self.encoding.currentData()
         compression = self.compression.currentData() if encoding == 'binary' else 'none'
-        return VTKExportSpec(Path(self.destination.text()), fields, times, layers, encoding, compression)
+        marker = self.hdry.text().strip()
+        try:
+            hdry = validate_hdry(float(marker)) if marker else None
+        except ValueError:
+            raise ValueError('HDRY must be a finite number or empty.') from None
+        return VTKExportSpec(Path(self.destination.text()), fields, times, layers, encoding, compression, hdry)
 
     @Slot()
     def _update_options(self, *_):
@@ -141,7 +152,7 @@ class VTKExportDialog(QDialog):
             free = shutil.disk_usage(spec.destination.parent).free / 1024**3
             self.estimate.setText(f'{cells:,} cells × {n:,} saved states. Conservative raw-binary estimate: {size:.2f} GiB; '
                 f'available: {free:.2f} GiB. Extra peak RAM estimate: {estimate_peak_ram(self.dataset, spec)/1024**3:.2f} GiB (not a bound). '
-                + ('HDRY unknown; confirm solver marker before scientific use. ' if self.dataset.metadata.hdry is None else '') +
+                + ('HDRY unknown; |h| >= 1e20 is masked as missing, not dry. Confirm solver marker before scientific use. ' if spec.hdry is None and self.dataset.metadata.hdry is None else '') +
                 f'Compression and shared vertices may reduce size; ASCII may be larger.' +
                 (' Check disk space before exporting.' if size > free else ''))
             self.export_button.setEnabled(True)

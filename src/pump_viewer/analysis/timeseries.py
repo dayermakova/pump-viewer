@@ -50,7 +50,8 @@ RAW_MODES = ('concentration', 'compaction', 'subsidence')   # values exactly as 
 
 def _classify(value, ibound, meta):
     v = HeadValidity.classify(np.array([[[value]]], dtype=float), np.array([[[ibound]]]),
-                              hdry=getattr(meta, 'hdry', None), hnoflo=getattr(meta, 'hnoflo', None))
+                              hdry=getattr(meta, 'hdry', None), hnoflo=getattr(meta, 'hnoflo', None),
+                              screen_extreme_heads=(getattr(meta, 'quantity', None) or 'head') == 'head')
     if v.inactive[0, 0, 0]:
         return STATUS_INACTIVE
     if v.dry[0, 0, 0]:

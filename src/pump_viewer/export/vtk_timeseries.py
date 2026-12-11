@@ -157,6 +157,19 @@ def _file_snapshot(*datasets):
     return {p: signature(p) for p in paths}
 
 
+def _with_export_hdry(dataset, hdry):
+    """Borrow readers unchanged; only the export-local metadata is overridden."""
+    if dataset is None or hdry is None:
+        return dataset
+    from copy import copy
+    view = copy(dataset)
+    view.metadata = copy(dataset.metadata)
+    view.metadata.hdry = hdry
+    view.metadata.geometry_provenance = dict(dataset.metadata.geometry_provenance, hdry='user-confirmed export override')
+    view.metadata.warnings = tuple(w for w in dataset.metadata.warnings if not w.startswith('HDRY unknown;'))
+    return view
+
+
 class VTKTimeSeriesExporter:
     """Borrow a live read-only dataset; caller owns its lifetime and reference.
 
@@ -172,11 +185,12 @@ class VTKTimeSeriesExporter:
     def run(self, progress=None, cancel: Event | None = None):
         dataset = self.dataset
         spec = validate_export_spec(dataset, self.spec, baseline=self.baseline, mapping=self.mapping)
+        dataset = _with_export_hdry(dataset, spec.hdry)
         axis = dataset.heads.time_axis
         if axis.unit != dataset.metadata.time_unit:
             raise ValueError('Head time axis and dataset time units disagree.')
         indices = resolve_export_times(axis, spec.times)
-        reference_dataset = self.baseline if 'drawdown' in spec.fields else None
+        reference_dataset = _with_export_hdry(self.baseline, spec.hdry) if 'drawdown' in spec.fields else None
         snapshot = _file_snapshot(dataset, reference_dataset)
         cancel = cancel if cancel is not None else Event()
         started = time.monotonic()

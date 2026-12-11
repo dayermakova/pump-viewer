@@ -27,6 +27,7 @@ class VTKExportSpec:
     layers: tuple[int, ...] | None = None  # one-based, in source order
     encoding: str = 'binary'
     compression: str = 'zlib'
+    hdry: float | None = None  # optional export-local user-confirmed marker
 
 
 def require_structured_heads(dataset: ModelDataset) -> None:
@@ -78,8 +79,15 @@ def selected_layers(grid: StructuredGrid, layers: tuple[int, ...] | None) -> tup
     return tuple(sorted(result))
 
 
+def validate_hdry(value):
+    if value is not None and (isinstance(value, bool) or not math.isfinite(value)):
+        raise ValueError('HDRY must be a finite number or empty.')
+    return value
+
+
 def validate_export_spec(dataset: ModelDataset, spec: VTKExportSpec, *, baseline=None, mapping=None) -> VTKExportSpec:
     require_structured_heads(dataset)
+    validate_hdry(spec.hdry)
     fields = tuple(spec.fields)
     if not fields or len(set(fields)) != len(fields) or not set(fields) <= {'head', 'drawdown'}:
         raise ValueError('Select hydraulic head and/or drawdown. Other fields are not supported yet.')
@@ -97,7 +105,7 @@ def validate_export_spec(dataset: ModelDataset, spec: VTKExportSpec, *, baseline
     path = path.parent.resolve() / path.name
     if os.path.lexists(path):
         raise FileExistsError(f'Output already exists: {path}. Choose a new directory.')
-    return VTKExportSpec(path, fields, spec.times, layers, spec.encoding, spec.compression)
+    return VTKExportSpec(path, fields, spec.times, layers, spec.encoding, spec.compression, spec.hdry)
 
 
 def estimate_export_size(dataset: ModelDataset, spec: VTKExportSpec) -> int:
@@ -135,6 +143,7 @@ def estimate_peak_ram(dataset, spec):
 
 
 def validate_cli_options(spec):
+    validate_hdry(spec.hdry)
     validate_time_selection(spec.times)
     if spec.encoding == 'ascii' and spec.compression != 'none':
         raise ValueError('ASCII export cannot be compressed.')

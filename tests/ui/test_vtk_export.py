@@ -70,3 +70,54 @@ def test_dialog_close_intent_is_deferred(qtbot, tmp_path, monkeypatch):
     dialog.close()
     qtbot.waitUntil(lambda: dialog._worker is None,timeout=5000)
     assert not dialog.isVisible() and not (tmp_path/'Путь с пробелами').exists()
+
+
+def test_dialog_optional_hdry_validation_and_real_export(qtbot,tmp_path):
+    import json
+    from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
+    from vtkmodules.util.numpy_support import vtk_to_numpy
+    ds = dataset()
+    ds.heads._frames[1,0,0,0] = -1234.
+    dialog = VTKExportDialog(None,ds,None,None,1)
+    qtbot.addWidget(dialog)
+    dialog.destination.setText(str(tmp_path/'override'))
+    qtbot.waitUntil(dialog.export_button.isEnabled,timeout=3000)
+    assert dialog._spec().hdry is None
+    for invalid in ('not a number','nan','inf','-inf','1e999'):
+        dialog.hdry.setText(invalid)
+        assert not dialog.export_button.isEnabled()
+        assert 'HDRY must be a finite number' in dialog.estimate.text()
+    dialog.hdry.setText('  ')
+    assert dialog.export_button.isEnabled() and dialog._spec().hdry is None
+    dialog.hdry.setText('-1234')
+    assert dialog.export_button.isEnabled() and dialog._spec().hdry == -1234.
+    dialog.range_mode.setCurrentIndex(1)
+    try:
+        dialog._start()
+        qtbot.waitUntil(lambda: dialog._worker is None,timeout=10000)
+        assert dialog._result is not None,dialog.status.text()
+        meta = json.loads(dialog._result.metadata.read_text())
+        assert meta['hdry'] == -1234.
+        r = vtkXMLUnstructuredGridReader(); r.SetFileName(str(dialog._result.directory/'frames/model_000000.vtu')); r.Update()
+        cd = r.GetOutput().GetCellData()
+        assert vtk_to_numpy(cd.GetArray('dry'))[0] == 1
+        assert np.isnan(vtk_to_numpy(cd.GetArray('head'))[0])
+        assert ds.metadata.hdry is None
+    finally:
+        dialog.shutdown()
+
+
+def test_unknown_hdry_masks_map_and_3d_scalars():
+    from pump_viewer.ui.geometry import map_grid, block_layer, set_values
+    from pump_viewer.ui.model import compute_bundle
+    from pump_viewer.ui.head_scale import scan_head_ranges
+    ds = dataset()
+    ds.heads._frames[1,0,0,0] = -1e30
+    b = compute_bundle(ds,None,None,1,1,1)
+    assert scan_head_ranges(ds) == ((8.,9.),)
+    for mesh in (map_grid(ds),block_layer(ds,0,cutaway=False)):
+        set_values(mesh,b.heads.ravel(),b.valid_mask.ravel())
+        ids = np.asarray(mesh.cell_data['source_cell_id'])
+        values = np.asarray(mesh.cell_data['value'])
+        assert np.isnan(values[ids==0]).all()
+        np.testing.assert_array_equal(values[ids==1],[8.])

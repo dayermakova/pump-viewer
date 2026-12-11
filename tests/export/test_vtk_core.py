@@ -277,3 +277,81 @@ def test_masked_reference_is_preserved(model):
     from pump_viewer.export.vtk_fields import capture_drawdown_reference
     ref=capture_drawdown_reference(model,base,BaselineMapping(steady_baseline_index=0),(0,))
     assert not ref.valid[0,0,1]
+
+
+def test_unknown_hdry_export_and_independent_acceptance(model, tmp_path):
+    import importlib.util
+    from pathlib import Path
+    from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridWriter
+    model.metadata.hdry = None
+    base = load_baseline(model, '@first-saved')
+    spec = VTKExportSpec(tmp_path/'unknown', ('head','drawdown'))
+    result = export_vtk_timeseries(model, spec, baseline=base, mapping=BaselineMapping(steady_baseline_index=0))
+    meta = json.loads(result.metadata.read_text())
+    assert meta['hdry'] is None and meta['extreme_head_limit'] == 1e20
+    path = result.directory/'frames/model_000001.vtu'
+    mesh = read_vtu(path)
+    for key in ('head_valid','dry','drawdown_valid'):
+        assert cell_array(mesh,key)[1] == 0
+    assert cell_array(mesh,'missing')[1] == 1
+    assert np.isnan(cell_array(mesh,'head')[1]) and np.isnan(cell_array(mesh,'drawdown')[1])
+    assert model.get_heads(1)[0,0,1] == -1e30
+    loader = importlib.util.spec_from_file_location('vtk_acceptance', Path(__file__).resolve().parents[2]/'scripts/check_vtk_acceptance.py')
+    checker = importlib.util.module_from_spec(loader); loader.loader.exec_module(checker)
+    assert checker.verify(result.pvd, model, base) == 3
+    # Recreate an old unsafe export: the independent guard must reject it
+    # before an assertion against the shared HeadValidity implementation.
+    cd = mesh.GetCellData()
+    cd.GetArray('head').SetTuple1(1,-1e30)
+    cd.GetArray('head_valid').SetTuple1(1,1)
+    writer = vtkXMLUnstructuredGridWriter(); writer.SetFileName(str(path)); writer.SetInputData(mesh)
+    assert writer.Write() == 1
+    with pytest.raises(ValueError, match=r'valid head.*>= 1e20'):
+        checker.verify(result.pvd, model, base)
+    # Also detect a corrupted output where the source head is ordinary.
+    cd.GetArray('head').SetTuple1(1,float('nan'))
+    cd.GetArray('head_valid').SetTuple1(1,0)
+    cd.GetArray('head').SetTuple1(2,1e20)
+    assert writer.Write() == 1
+    with pytest.raises(ValueError, match=r'Exported head: valid head.*>= 1e20'):
+        checker.verify(result.pvd, model, base)
+
+
+def test_export_hdry_override_is_local_and_applies_to_reference(model, tmp_path):
+    model.metadata.hdry = None
+    # A finite non-extreme solver marker exercises true exact HDRY override,
+    # not just the magnitude screen. Saved reference and pump share its policy.
+    model.heads._frames[0,0,0,2] = -1234.
+    model.heads._frames[1,0,0,2] = -1234.
+    base = load_baseline(model,'@first-saved')
+    spec = VTKExportSpec(tmp_path/'override', ('head','drawdown'), hdry=-1234.)
+    result = export_vtk_timeseries(model,spec,baseline=base,mapping=BaselineMapping(steady_baseline_index=0))
+    meta = json.loads(result.metadata.read_text())
+    assert meta['hdry'] == meta['hdry_override'] == -1234.
+    mesh = read_vtu(result.directory/'frames/model_000001.vtu')
+    assert cell_array(mesh,'dry')[2] == 1
+    assert cell_array(mesh,'head_valid')[2] == cell_array(mesh,'reference_valid')[2] == 0
+    assert np.isnan(cell_array(mesh,'drawdown')[2])
+    assert model.metadata.hdry is None and base.metadata.hdry is None
+    assert model.get_heads(1)[0,0,2] == -1234.
+
+
+@pytest.mark.parametrize('marker', [float('nan'),float('inf'),-float('inf')])
+def test_export_rejects_nonfinite_hdry(model,tmp_path,marker):
+    with pytest.raises(ValueError,match='HDRY must be a finite'):
+        export_vtk_timeseries(model,VTKExportSpec(tmp_path/'bad',hdry=marker))
+    assert not (tmp_path/'bad').exists()
+
+
+def test_unknown_reference_extreme_cannot_contaminate_drawdown_only(model,tmp_path):
+    model.metadata.hdry = None
+    model.heads._frames[0,0,0,2] = 1e30
+    base = load_baseline(model,'@first-saved')
+    result = export_vtk_timeseries(model,VTKExportSpec(tmp_path/'drawdown',('drawdown',)),
+        baseline=base,mapping=BaselineMapping(steady_baseline_index=0))
+    mesh = read_vtu(result.directory/'frames/model_000001.vtu')
+    assert mesh.GetCellData().GetArray('head') is None
+    assert cell_array(mesh,'head_valid')[2] == 1
+    assert cell_array(mesh,'reference_valid')[2] == cell_array(mesh,'drawdown_valid')[2] == 0
+    assert np.isnan(cell_array(mesh,'reference_head')[2]) and np.isnan(cell_array(mesh,'drawdown')[2])
+    assert np.nanmax(np.abs(cell_array(mesh,'drawdown'))) < 100.

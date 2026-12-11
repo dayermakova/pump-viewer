@@ -18,7 +18,16 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify(pvd, pump, baseline=None):
+def require_safe_heads(heads, valid, label):
+    values = np.asarray(heads, dtype=np.float64)
+    mask = np.asarray(valid)
+    require(values.shape == mask.shape, f'{label}: validity shape differs')
+    require(np.all((mask == 0) | (mask == 1)), f'{label}: invalid validity flag')
+    require(not np.any((mask == 1) & (~np.isfinite(values) | (np.abs(values) >= 1e20))),
+            f'{label}: valid head is nonfinite or has |head| >= 1e20')
+
+
+def verify(pvd, pump, baseline=None, *, hdry=None):
     from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
     from vtkmodules.util.numpy_support import vtk_to_numpy
     from pump_viewer.analysis.masks import HeadValidity
@@ -27,6 +36,9 @@ def verify(pvd, pump, baseline=None):
     require(not meta_path.is_symlink(), 'Metadata symlink not allowed')
     meta = json.loads(meta_path.read_text())
     require(meta['source_grid_shape'] == list(pump.grid.shape), 'Grid shape differs')
+    require(hdry is None or np.isfinite(hdry), 'HDRY override must be finite')
+    marker = pump.metadata.hdry if hdry is None else hdry
+    require(meta['hdry'] == marker, 'HDRY differs from independently supplied model marker; pass the same confirmed override')
     entries = ET.parse(pvd).getroot().findall('./Collection/DataSet')
     require(len(entries) == len(meta['timesteps']) > 0, 'Collection count differs')
     g = pump.grid
@@ -38,7 +50,7 @@ def verify(pvd, pump, baseline=None):
     if 'drawdown' in meta['fields']:
         require(baseline is not None, 'Supply independently selected reference for drawdown')
         base = baseline.get_heads(0)
-        bm = HeadValidity.classify(base, baseline.boundaries.ibound, hdry=baseline.metadata.hdry, hnoflo=baseline.metadata.hnoflo).valid
+        bm = HeadValidity.classify(base, baseline.boundaries.ibound, hdry=baseline.metadata.hdry if hdry is None else hdry, hnoflo=baseline.metadata.hnoflo).valid
     seen = set()
     last_time = -float('inf')
     for node, entry in zip(entries,meta['timesteps']):
@@ -62,11 +74,21 @@ def verify(pvd, pump, baseline=None):
         conn=vtk_to_numpy(cells.GetConnectivityArray()).reshape(-1,8)
         np.testing.assert_allclose(points[conn[:,:4],2], np.broadcast_to(expected_bottom[:,None],(len(ids),4)),rtol=0,atol=1e-8)
         np.testing.assert_allclose(points[conn[:,4:],2], np.broadcast_to(expected_top[:,None],(len(ids),4)),rtol=0,atol=1e-8)
-        h=pump.get_heads(index); m=HeadValidity.classify(h,pump.boundaries.ibound,hdry=pump.metadata.hdry,hnoflo=pump.metadata.hnoflo).valid
-        np.testing.assert_array_equal(arr('head_valid'),m.ravel()[ids])
+        h=pump.get_heads(index); masks=HeadValidity.classify(h,pump.boundaries.ibound,hdry=marker,hnoflo=pump.metadata.hnoflo)
+        m=masks.valid
+        head_valid = arr('head_valid')
+        require_safe_heads(np.asarray(np.ma.getdata(h)).ravel()[ids], head_valid, 'Source head')
+        if 'head' in meta['fields']:
+            require_safe_heads(arr('head'), head_valid, 'Exported head')
+        np.testing.assert_array_equal(head_valid,m.ravel()[ids])
+        np.testing.assert_array_equal(arr('dry'),masks.dry.ravel()[ids])
+        np.testing.assert_array_equal(arr('missing'),(masks.missing | masks.nonfinite).ravel()[ids])
         if 'head' in meta['fields']:
             np.testing.assert_allclose(arr('head'),np.where(m,np.ma.getdata(h),np.nan).ravel()[ids],rtol=1e-12,atol=1e-12,equal_nan=True)
         if base is not None:
+            require_safe_heads(arr('reference_head'), arr('reference_valid'), 'Exported reference head')
+            require_safe_heads(np.asarray(np.ma.getdata(base)).ravel()[ids], arr('reference_valid'), 'Source reference head')
+            np.testing.assert_array_equal(arr('reference_valid'), bm.ravel()[ids])
             dd=np.asarray(np.ma.getdata(base),dtype=np.float64)-np.asarray(np.ma.getdata(h),dtype=np.float64)
             valid=m & bm & np.isfinite(dd)
             np.testing.assert_array_equal(arr('drawdown_valid'),valid.ravel()[ids])
@@ -94,13 +116,13 @@ def main():
             def pytest_collectreport(self,report):
                 self.skipped += int(report.skipped)
         gate=Gate()
-        rc=pytest.main(['-q','tests/export/test_vtk_core.py','tests/io/pmwin/test_vtk_cli.py','tests/ui/test_vtk_export.py','tests/io/mf6/test_mvp.py::test_adapter_uses_oc_and_maps_idomain'],plugins=[gate])
+        rc=pytest.main(['-q','tests/export/test_vtk_core.py','tests/io/pmwin/test_vtk_cli.py','tests/ui/test_vtk_export.py','tests/analysis/test_masks.py','tests/integration/test_revision_pure.py','tests/io/mf6/test_mvp.py::test_adapter_uses_oc_and_maps_idomain'],plugins=[gate])
         require(rc==0 and gate.skipped==0,'Strict VTK tests failed or skipped')
     from pump_viewer.ui.model import open_scenario, open_modflow_scenario
     if a.pvd:
         require(bool(a.pmwin or a.modflow),'Specify source model with --pvd')
         pump,base,_=open_scenario(a.pmwin,a.baseline,hdry=a.hdry) if a.pmwin else open_modflow_scenario(a.modflow,a.baseline)
-        try: count=verify(a.pvd,pump,base)
+        try: count=verify(a.pvd,pump,base,hdry=a.hdry)
         finally:
             if base is not None: base.close()
             pump.close()

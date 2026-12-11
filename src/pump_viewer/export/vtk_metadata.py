@@ -11,6 +11,7 @@ from vtkmodules.util.numpy_support import numpy_to_vtk
 from vtkmodules.vtkCommonCore import vtkStringArray
 
 from pump_viewer import __version__
+from pump_viewer.analysis.masks import EXTREME_HEAD_LIMIT
 
 SCHEMA_VERSION = 1
 _DESCRIPTIONS = {
@@ -23,7 +24,7 @@ _DESCRIPTIONS = {
     'active': 'Model-domain active flag including classic constant-head cells',
     'inactive': 'Viewer inactive mask (MF6 IDOMAIN 0 and -1)',
     'dry': 'Confirmed HDRY marker flag (may overlap inactive)',
-    'missing': 'Masked, nonfinite or confirmed HNOFLO marker flag (may overlap other masks)',
+    'missing': 'Masked, nonfinite, unconfirmed extreme head or confirmed HNOFLO flag (may overlap other masks)',
     'head': 'Saved cell-centred hydraulic head; NaN when invalid',
     'head_valid': 'HeadValidity.valid', 'reference_head': 'Fixed selected reference head; NaN when invalid',
     'reference_valid': 'Reference head validity', 'drawdown': 'Reference head minus saved head; NaN when invalid',
@@ -84,7 +85,9 @@ def build_export_metadata(dataset, spec, geometry, reference, entries, array_typ
         'collapsed_cell_count': int(np.count_nonzero(geometry.static_fields['geometry_valid'] == 0)),
         'domain_policy': ('IDOMAIN > 0 active; 0 and -1 inactive/pass-through for head validity; CHD not classified'
                           if md.source_format == 'mf6' else 'IBOUND != 0 active, IBOUND < 0 constant head'),
-        'mask_policy': 'confirmed HDRY/HNOFLO markers, nonfinite and masked values; masks may overlap; no inferred thresholds',
+        'mask_policy': 'confirmed HDRY/HNOFLO markers, nonfinite and masked values; extreme hydraulic heads excluded as missing unless confirmed dry; masks may overlap',
+        'extreme_head_limit': EXTREME_HEAD_LIMIT,
+        'hdry_override': spec.hdry,
         'hdry': None if md.hdry is None else float(md.hdry),
         'hnoflo': None if md.hnoflo is None else float(md.hnoflo),
         'drawdown_reference': None if reference is None else reference.info,
@@ -94,7 +97,7 @@ def build_export_metadata(dataset, spec, geometry, reference, entries, array_typ
         'warnings': [*md.warnings,
             'Adjacent cells with unequal elevations can be topologically disconnected.',
             *(['Source dependency inventory is not independently complete.'] if not md.vtk_dependencies_complete else []),
-            *(['HDRY marker is unknown; no dry threshold was inferred.'] if md.hdry is None else []),
+            *(['HDRY marker is unknown; |h| >= 1e20 is excluded as missing, not classified as dry.'] if md.hdry is None else []),
             *(['HNOFLO marker is unknown; no no-flow threshold was inferred.'] if md.hnoflo is None else []),
             *(['Zero-thickness cells are retained with geometry_valid=0; exclude from volumetric calculations.']
               if np.any(geometry.static_fields['geometry_valid'] == 0) else [])],
@@ -117,6 +120,9 @@ def attach_frame_metadata(mesh, dataset, entry, reference):
     number('totim', entry.totim, np.float64)
     number('TimeValue', entry.totim, np.float64)
     number('hdry_known', int(dataset.metadata.hdry is not None), np.uint8)
+    number('extreme_head_limit', EXTREME_HEAD_LIMIT, np.float64)
+    if dataset.metadata.hdry is not None:
+        number('hdry', dataset.metadata.hdry, np.float64)
     number('hnoflo_known', int(dataset.metadata.hnoflo is not None), np.uint8)
     number('pertim', entry.pertim, np.float64)
     for key in ('kstp', 'kper', 'sequence_id', 'source_index'):
